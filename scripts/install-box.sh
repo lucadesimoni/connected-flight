@@ -13,9 +13,9 @@ set -eu
 
 apt-get install -y network-manager modemmanager wireguard-tools gpiod curl device-tree-compiler
 
-# Sensor overlay (portable kit); enable it in config.txt (os/dt/config.txt.snippet)
+# Sensor overlay (portable kit); enable it in config.txt (os/boards/rpi5/config.txt.snippet)
 if [ -d /boot/firmware/overlays ]; then
-  dtc -@ -I dts -O dtb -o /boot/firmware/overlays/cfb-portable.dtbo os/dt/cfb-portable-overlay.dts
+  dtc -@ -I dts -O dtb -o /boot/firmware/overlays/cfb-portable.dtbo os/boards/rpi5/cfb-portable-overlay.dts
 fi
 
 id cfb >/dev/null 2>&1 || useradd --system --home /nonexistent --shell /usr/sbin/nologin cfb
@@ -29,7 +29,7 @@ install -d -m 755 /etc/cfb /etc/cfb/apps
 # io.env: bench default; portable kit: CFB_KIT=portable sudo -E scripts/install-box.sh
 if [ ! -f /etc/cfb/io.env ]; then
   if [ "${CFB_KIT:-}" = portable ]; then
-    install -m 644 os/systemd/io.env.portable-kit /etc/cfb/io.env
+    install -m 644 os/boards/rpi5/io.env.portable-kit /etc/cfb/io.env
     install -m 644 config/cfb-portable-pi5.toml /etc/cfb/cfb.toml
   else
     install -m 644 os/systemd/io.env /etc/cfb/io.env

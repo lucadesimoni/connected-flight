@@ -367,12 +367,7 @@ impl SbdLink {
         Ok(Self::with_opener(Box::new(move || crate::serial::open_rw(&dev)), min_signal, max_mo, SbdTiming::default()))
     }
 
-    pub fn with_opener<P: Read + Write + 'static>(
-        open: Opener<P>,
-        min_signal: u8,
-        max_mo: usize,
-        tm: SbdTiming,
-    ) -> Self {
+    pub fn with_opener<P: Read + Write + 'static>(open: Opener<P>, min_signal: u8, max_mo: usize, tm: SbdTiming) -> Self {
         let (jtx, jrx) = channel();
         let (atx, arx) = channel();
         let (utx, urx) = channel();
@@ -436,7 +431,12 @@ impl LinkDriver for SbdLink {
         let g = self.shared.lock().unwrap();
         format!(
             "Iridium SBD signal={:?} ok={} failed={} mt={} inflight={} last_error={:?}",
-            g.signal, g.sessions_ok, g.sessions_failed, g.mt_received, self.inflight.len(), g.last_error
+            g.signal,
+            g.sessions_ok,
+            g.sessions_failed,
+            g.mt_received,
+            self.inflight.len(),
+            g.last_error
         )
     }
 }

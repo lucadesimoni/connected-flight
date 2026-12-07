@@ -30,12 +30,7 @@ pub struct Origin {
 pub fn describe(f: &Frame) -> String {
     match f.msg_type {
         MsgType::Position => PositionReport::decode(&f.payload)
-            .map(|p| {
-                format!(
-                    "{:.5},{:.5} {}ft {}kt trk {:.0} vs {} air={}",
-                    p.lat_deg, p.lon_deg, p.alt_ft, p.gs_kt, p.track_deg, p.vs_fpm, p.airborne
-                )
-            })
+            .map(|p| format!("{:.5},{:.5} {}ft {}kt trk {:.0} vs {} air={}", p.lat_deg, p.lon_deg, p.alt_ft, p.gs_kt, p.track_deg, p.vs_fpm, p.airborne))
             .unwrap_or_else(|| "bad position".into()),
         // File chunks: size only (reassembly is a later feature).
         MsgType::FileChunk => format!("{} bytes", f.payload.len()),
@@ -52,9 +47,7 @@ impl Store {
         db.pragma_update(None, "synchronous", "NORMAL")?;
         let v: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
         if v > SCHEMA_VERSION {
-            return Err(rusqlite::Error::InvalidParameterName(format!(
-                "database schema {v} is newer than this cfb-ground ({SCHEMA_VERSION})"
-            )));
+            return Err(rusqlite::Error::InvalidParameterName(format!("database schema {v} is newer than this cfb-ground ({SCHEMA_VERSION})")));
         }
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS frames(
@@ -85,10 +78,7 @@ impl Store {
             params![o.box_id, o.bearer, o.rx_unix, frame_unix, f.seq, format!("{:?}", f.msg_type), describe(f)],
         )?;
         if n == 0 {
-            self.db.execute(
-                "INSERT INTO duplicates(box, n) VALUES (?1, 1) ON CONFLICT(box) DO UPDATE SET n = n + 1",
-                params![o.box_id],
-            )?;
+            self.db.execute("INSERT INTO duplicates(box, n) VALUES (?1, 1) ON CONFLICT(box) DO UPDATE SET n = n + 1", params![o.box_id])?;
             return Ok(false);
         }
         if f.msg_type == MsgType::Position {
@@ -116,12 +106,8 @@ impl Store {
 
     /// One row per box: last contact, counts, last position and last health.
     pub fn boxes(&self) -> rusqlite::Result<Vec<Value>> {
-        let mut st = self.db.prepare(
-            "SELECT box, MAX(rx_unix), COUNT(*), GROUP_CONCAT(DISTINCT bearer) FROM frames GROUP BY box ORDER BY box",
-        )?;
-        let rows = st.query_map([], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, String>(3)?))
-        })?;
+        let mut st = self.db.prepare("SELECT box, MAX(rx_unix), COUNT(*), GROUP_CONCAT(DISTINCT bearer) FROM frames GROUP BY box ORDER BY box")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, String>(3)?)))?;
         let mut out = Vec::new();
         for row in rows {
             let (b, last_rx, n, bearers) = row?;
@@ -138,17 +124,11 @@ impl Store {
                 .optional()?;
             let health = self
                 .db
-                .query_row(
-                    "SELECT body FROM frames WHERE box=?1 AND msg_type='Health' ORDER BY frame_unix DESC, id DESC LIMIT 1",
-                    params![b],
-                    |r| r.get::<_, String>(0),
-                )
+                .query_row("SELECT body FROM frames WHERE box=?1 AND msg_type='Health' ORDER BY frame_unix DESC, id DESC LIMIT 1", params![b], |r| {
+                    r.get::<_, String>(0)
+                })
                 .optional()?;
-            let dups: i64 = self
-                .db
-                .query_row("SELECT n FROM duplicates WHERE box=?1", params![b], |r| r.get(0))
-                .optional()?
-                .unwrap_or(0);
+            let dups: i64 = self.db.query_row("SELECT n FROM duplicates WHERE box=?1", params![b], |r| r.get(0)).optional()?.unwrap_or(0);
             out.push(json!({"box": b, "last_rx": last_rx, "frames": n, "duplicates": dups, "bearers": bearers,
                             "last_position": pos, "last_health": health}));
         }

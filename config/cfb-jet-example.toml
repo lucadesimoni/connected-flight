@@ -1,23 +1,28 @@
 # Copyright (c) 2026 Outthinkx by Luca De Simoni. All rights reserved.
 # Proprietary software, not open source. See LICENSE.
-# Connected Flight Box - installed configuration: PC-12-class turboprop (EXAMPLE)
+# Connected Flight Box - installed configuration (EXAMPLE)
+# Aircraft profile: twin-engine light jet, 28 V, CS-23 Level 4 / commuter
+# class (docs/07 section 1). Not tied to a type: copy it and fill in the
+# values for the aircraft.
 # 5G + Starlink (LEO) + Iridium, ARINC 429 from the avionics, edge apps, OTA.
+# Edge app for this profile: config/apps/jet/.
+# Each engine data unit on its own ARINC 429 input (`channel = 2` and `3`, 0-based).
 # ARINC label numbers for engine data are ILLUSTRATIVE: take every label from
-# the aircraft / avionics ICD (Pilatus / Honeywell) before use.
+# the aircraft / avionics ICD (TC holder, avionics or engine OEM) before use.
 # Lives on the read-only rootfs at /etc/cfb/cfb.toml.
 # Changes only through a signed configuration update.
 
 [aircraft]
 registration  = "HB-XXX"
 icao24        = "4B1234"
-aircraft_type = "PC-12-class turboprop (example)"
+aircraft_type = "twin-engine light jet (example)"
 bus_voltage   = 28            # 14 or 28
 
 # ---------------------------------------------------------------- modules
 # Hardware fitted to this unit. Checked at boot against the module ID
 # EEPROMs; a link can only be enabled if its module is listed here.
 [modules]
-arinc429 = { channels = 2, speed = "low" }   # remove the line if not fitted
+arinc429 = { channels = 4, speed = "low" }   # remove the line if not fitted
 gnss     = true                             # own GNSS (reference sensor module)
 imu      = true                             # own accelerometer (reference sensor module)
 wifi     = true
@@ -75,36 +80,85 @@ range = 32768.0
 sig_bits = 11
 
 # ---- engine data (ILLUSTRATIVE labels - replace from the ICD) ----------
+# Same labels on both engine buses; the channel tells the engines apart.
 [[arinc429.labels]]
-channel = 1
+channel = 2
 label = "346"
-param = "torque"
+param = "n1_1"
 format = "bnr"
 range = 256.0
 sig_bits = 14
 
 [[arinc429.labels]]
-channel = 1
-label = "345"
-param = "itt"
-format = "bnr"
-range = 2048.0
-sig_bits = 14
-
-[[arinc429.labels]]
-channel = 1
+channel = 2
 label = "344"
-param = "ng"
+param = "n2_1"
 format = "bnr"
 range = 256.0
 sig_bits = 14
 
 [[arinc429.labels]]
-channel = 1
-label = "244"
-param = "fuel_flow"
+channel = 2
+label = "345"
+param = "itt_1"
 format = "bnr"
 range = 2048.0
+sig_bits = 14
+
+[[arinc429.labels]]
+channel = 2
+label = "244"
+param = "fuel_flow_1"
+format = "bnr"
+range = 2048.0
+sig_bits = 14
+
+[[arinc429.labels]]
+channel = 2
+label = "317"
+param = "oil_pressure_1"
+format = "bnr"
+range = 256.0
+sig_bits = 14
+
+[[arinc429.labels]]
+channel = 3
+label = "346"
+param = "n1_2"
+format = "bnr"
+range = 256.0
+sig_bits = 14
+
+[[arinc429.labels]]
+channel = 3
+label = "344"
+param = "n2_2"
+format = "bnr"
+range = 256.0
+sig_bits = 14
+
+[[arinc429.labels]]
+channel = 3
+label = "345"
+param = "itt_2"
+format = "bnr"
+range = 2048.0
+sig_bits = 14
+
+[[arinc429.labels]]
+channel = 3
+label = "244"
+param = "fuel_flow_2"
+format = "bnr"
+range = 2048.0
+sig_bits = 14
+
+[[arinc429.labels]]
+channel = 3
+label = "317"
+param = "oil_pressure_2"
+format = "bnr"
+range = 256.0
 sig_bits = 14
 
 [[arinc429.labels]]
@@ -133,8 +187,8 @@ pos_disagree_nm = 0.5
 gs_disagree_kt  = 15.0
 
 [phase]
-airborne_speed_kt  = 50.0     # set from Vs0/Vr of the type
-ground_speed_kt    = 35.0
+airborne_speed_kt  = 60.0     # set from Vs0/Vr of the type
+ground_speed_kt    = 40.0
 airborne_confirm_s = 5.0
 ground_confirm_s   = 20.0
 input_timeout_s    = 10.0

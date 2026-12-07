@@ -11,9 +11,7 @@ use std::process::Command;
 
 /// Raw mode, no echo, `baud`, reads time out after `timeout_ds` × 0.1 s.
 pub fn configure(dev: &str, baud: u32, timeout_ds: u8) -> io::Result<()> {
-    let st = Command::new("stty")
-        .args(["-F", dev, &baud.to_string(), "raw", "-echo", "-crtscts", "min", "0", "time", &timeout_ds.to_string()])
-        .status()?;
+    let st = Command::new("stty").args(["-F", dev, &baud.to_string(), "raw", "-echo", "-crtscts", "min", "0", "time", &timeout_ds.to_string()]).status()?;
     if st.success() {
         Ok(())
     } else {

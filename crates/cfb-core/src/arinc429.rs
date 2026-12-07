@@ -150,12 +150,7 @@ impl Word {
 
     #[cfg(test)]
     fn assemble(label: u16, sdi: u8, field19: u32, ssm_bits: u32) -> Word {
-        Self::with_parity(
-            ((label as u8).reverse_bits() as u32)
-                | (((sdi & 0b11) as u32) << 8)
-                | ((field19 & 0x7FFFF) << 10)
-                | (ssm_bits << 29),
-        )
+        Self::with_parity(((label as u8).reverse_bits() as u32) | (((sdi & 0b11) as u32) << 8) | ((field19 & 0x7FFFF) << 10) | (ssm_bits << 29))
     }
 }
 
@@ -240,11 +235,7 @@ impl Decoder {
         let defs = defs
             .into_iter()
             .map(|d| {
-                u16::from_str_radix(&d.label, 8)
-                    .ok()
-                    .filter(|l| *l <= 0o377)
-                    .map(|l| (l, d.clone()))
-                    .ok_or_else(|| format!("bad ARINC label '{}'", d.label))
+                u16::from_str_radix(&d.label, 8).ok().filter(|l| *l <= 0o377).map(|l| (l, d.clone())).ok_or_else(|| format!("bad ARINC label '{}'", d.label))
             })
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self { defs, values: BTreeMap::new(), stats: BusStats::default() })
@@ -259,10 +250,7 @@ impl Decoder {
         let label = w.label();
         let mut matched = false;
         for (l, d) in &self.defs {
-            if *l != label
-                || d.channel.is_some_and(|c| c != channel)
-                || d.sdi.is_some_and(|s| s != w.sdi())
-            {
+            if *l != label || d.channel.is_some_and(|c| c != channel) || d.sdi.is_some_and(|s| s != w.sdi()) {
                 continue;
             }
             matched = true;
@@ -283,10 +271,7 @@ impl Decoder {
 
     /// Latest value if it is valid (SSM normal) and not older than `max_age`.
     pub fn get(&self, param: &str, now: f64, max_age: f64) -> Option<f64> {
-        self.values
-            .get(param)
-            .filter(|v| v.ssm == Ssm::Normal && now - v.t <= max_age)
-            .map(|v| v.value)
+        self.values.get(param).filter(|v| v.ssm == Ssm::Normal && now - v.t <= max_age).map(|v| v.value)
     }
 
     pub fn values(&self) -> &BTreeMap<String, ParamValue> {
@@ -318,14 +303,9 @@ mod tests {
 
     #[test]
     fn bnr_roundtrip_positive_and_negative() {
-        for (v, range, bits) in [
-            (47.123, 180.0, 20),
-            (-122.5, 180.0, 20),
-            (8.31, 180.0, 18),
-            (142.0, 4096.0, 15),
-            (-1500.0, 32_768.0, 11),
-            (9500.0, 131_072.0, 17),
-        ] {
+        for (v, range, bits) in
+            [(47.123, 180.0, 20), (-122.5, 180.0, 20), (8.31, 180.0, 18), (142.0, 4096.0, 15), (-1500.0, 32_768.0, 11), (9500.0, 131_072.0, 17)]
+        {
             let w = Word::encode_bnr(0o310, 0, v, range, bits, Ssm::Normal);
             let lsb = range / (1u32 << bits) as f64;
             assert!((w.bnr(range, bits) - v).abs() <= lsb / 2.0 + 1e-9, "{v}");
@@ -457,14 +437,8 @@ impl Survey {
         if raw & 0x40000 != 0 {
             raw -= 0x80000;
         }
-        let e = self.labels.entry((channel, w.label(), w.sdi())).or_insert(LabelStats {
-            count: 0,
-            first_t: t,
-            last_t: t,
-            ssm: [0; 4],
-            min_raw: raw,
-            max_raw: raw,
-        });
+        let e =
+            self.labels.entry((channel, w.label(), w.sdi())).or_insert(LabelStats { count: 0, first_t: t, last_t: t, ssm: [0; 4], min_raw: raw, max_raw: raw });
         e.count += 1;
         e.last_t = t;
         e.ssm[((w.0 >> 29) & 0b11) as usize] += 1;
@@ -479,7 +453,9 @@ impl Survey {
         let missing = defs
             .iter()
             .filter(|d| {
-                let Ok(l) = u16::from_str_radix(&d.label, 8) else { return true };
+                let Ok(l) = u16::from_str_radix(&d.label, 8) else {
+                    return true;
+                };
                 !seen.iter().any(|(c, sl)| *sl == l && d.channel.is_none_or(|dc| dc == *c))
             })
             .map(|d| format!("{} ({})", d.label, d.param))
@@ -487,11 +463,7 @@ impl Survey {
         let extra = self
             .labels
             .keys()
-            .filter(|(c, l, _)| {
-                !defs.iter().any(|d| {
-                    u16::from_str_radix(&d.label, 8).ok() == Some(*l) && d.channel.is_none_or(|dc| dc == *c)
-                })
-            })
+            .filter(|(c, l, _)| !defs.iter().any(|d| u16::from_str_radix(&d.label, 8).ok() == Some(*l) && d.channel.is_none_or(|dc| dc == *c)))
             .map(|(c, l, s)| format!("ch{c} {l:03o} sdi{s}"))
             .collect();
         (missing, extra)

@@ -100,9 +100,8 @@ impl NmeaParser {
                 let lon = coord(f[5], f[6], 3);
                 let fix = &mut self.fix;
                 fix.utc_tod_s = tod(f[1]);
-                fix.date = (f[9].len() == 6)
-                    .then(|| Some((f[9].get(0..2)?.parse().ok()?, f[9].get(2..4)?.parse().ok()?, f[9].get(4..6)?.parse().ok()?)))
-                    .flatten();
+                fix.date =
+                    (f[9].len() == 6).then(|| Some((f[9].get(0..2)?.parse().ok()?, f[9].get(2..4)?.parse().ok()?, f[9].get(4..6)?.parse().ok()?))).flatten();
                 match (valid, lat, lon) {
                     (true, Some(lat), Some(lon)) => {
                         fix.valid = true;
@@ -153,17 +152,8 @@ pub fn make_rmc_gga(lat: f64, lon: f64, gs_kt: f32, trk: f32, alt_ft: f32, tod_s
     let (ns, ew) = (if lat >= 0.0 { "N" } else { "S" }, if lon >= 0.0 { "E" } else { "W" });
     let hms = format!("{:02}{:02}{:02}.00", tod_s / 3600 % 24, tod_s / 60 % 60, tod_s % 60);
     [
-        sentence(&format!(
-            "GNRMC,{hms},A,{},{ns},{},{ew},{gs_kt:.1},{trk:.1},081126,,,A",
-            fmt(lat, 2),
-            fmt(lon, 3)
-        )),
-        sentence(&format!(
-            "GNGGA,{hms},{},{ns},{},{ew},1,12,0.8,{:.1},M,47.0,M,,",
-            fmt(lat, 2),
-            fmt(lon, 3),
-            alt_ft / 3.28084
-        )),
+        sentence(&format!("GNRMC,{hms},A,{},{ns},{},{ew},{gs_kt:.1},{trk:.1},081126,,,A", fmt(lat, 2), fmt(lon, 3))),
+        sentence(&format!("GNGGA,{hms},{},{ns},{},{ew},1,12,0.8,{:.1},M,47.0,M,,", fmt(lat, 2), fmt(lon, 3), alt_ft / 3.28084)),
     ]
 }
 

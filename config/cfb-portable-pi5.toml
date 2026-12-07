@@ -129,7 +129,7 @@ links = ["cellular"]
 shutdown_after_s = 5.0
 off_cmd          = ["systemctl", "poweroff"]
 
-# LED-class devices from the gpio-led overlays (os/dt/config.txt.snippet).
+# LED-class devices from the gpio-led overlays (os/boards/rpi5/config.txt.snippet).
 [status_leds]
 green = "/sys/class/leds/cfb-green"
 amber = "/sys/class/leds/cfb-amber"

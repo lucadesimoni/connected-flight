@@ -69,22 +69,19 @@ impl LinkManager {
     /// Default policy for a typical CS-23 install.
     pub fn default_policies() -> BTreeMap<LinkKind, LinkPolicy> {
         let mut m = BTreeMap::new();
-        m.insert(LinkKind::Wifi, LinkPolicy {
-            enabled: true, ground_only: true, cost_per_mb: 0.0,
-            min_priority: Priority::Bulk, flight_budget_bytes: None,
-        });
-        m.insert(LinkKind::Cellular, LinkPolicy {
-            enabled: true, ground_only: true, cost_per_mb: 0.01,
-            min_priority: Priority::Bulk, flight_budget_bytes: None,
-        });
-        m.insert(LinkKind::LeoSat, LinkPolicy {
-            enabled: false, ground_only: false, cost_per_mb: 2.0,
-            min_priority: Priority::Normal, flight_budget_bytes: Some(200 * 1024 * 1024),
-        });
-        m.insert(LinkKind::Iridium, LinkPolicy {
-            enabled: true, ground_only: false, cost_per_mb: 600.0,
-            min_priority: Priority::High, flight_budget_bytes: Some(64 * 1024),
-        });
+        m.insert(LinkKind::Wifi, LinkPolicy { enabled: true, ground_only: true, cost_per_mb: 0.0, min_priority: Priority::Bulk, flight_budget_bytes: None });
+        m.insert(
+            LinkKind::Cellular,
+            LinkPolicy { enabled: true, ground_only: true, cost_per_mb: 0.01, min_priority: Priority::Bulk, flight_budget_bytes: None },
+        );
+        m.insert(
+            LinkKind::LeoSat,
+            LinkPolicy { enabled: false, ground_only: false, cost_per_mb: 2.0, min_priority: Priority::Normal, flight_budget_bytes: Some(200 * 1024 * 1024) },
+        );
+        m.insert(
+            LinkKind::Iridium,
+            LinkPolicy { enabled: true, ground_only: false, cost_per_mb: 600.0, min_priority: Priority::High, flight_budget_bytes: Some(64 * 1024) },
+        );
         m
     }
 
@@ -109,13 +106,7 @@ impl LinkManager {
     }
 
     /// Choose the link for a message of `priority` and `size` bytes.
-    pub fn select(
-        &self,
-        phase: FlightPhase,
-        priority: Priority,
-        size: usize,
-        status: &[LinkStatus],
-    ) -> Option<LinkKind> {
+    pub fn select(&self, phase: FlightPhase, priority: Priority, size: usize, status: &[LinkStatus]) -> Option<LinkKind> {
         status
             .iter()
             .filter(|s| s.up && self.tx_permitted(s.kind, phase))
@@ -158,11 +149,7 @@ mod tests {
     }
 
     fn all_up() -> Vec<LinkStatus> {
-        vec![
-            up(LinkKind::Wifi, 50_000_000),
-            up(LinkKind::Cellular, 20_000_000),
-            up(LinkKind::Iridium, 22_000),
-        ]
+        vec![up(LinkKind::Wifi, 50_000_000), up(LinkKind::Cellular, 20_000_000), up(LinkKind::Iridium, 22_000)]
     }
 
     #[test]
@@ -179,24 +166,15 @@ mod tests {
     #[test]
     fn ground_prefers_cheapest() {
         let lm = LinkManager::new(LinkManager::default_policies());
-        assert_eq!(
-            lm.select(FlightPhase::OnGround, Priority::Critical, 30, &all_up()),
-            Some(LinkKind::Wifi)
-        );
+        assert_eq!(lm.select(FlightPhase::OnGround, Priority::Critical, 30, &all_up()), Some(LinkKind::Wifi));
         let no_wifi = &all_up()[1..];
-        assert_eq!(
-            lm.select(FlightPhase::OnGround, Priority::Bulk, 1_000_000, no_wifi),
-            Some(LinkKind::Cellular)
-        );
+        assert_eq!(lm.select(FlightPhase::OnGround, Priority::Bulk, 1_000_000, no_wifi), Some(LinkKind::Cellular));
     }
 
     #[test]
     fn airborne_uses_satcom_for_critical_only() {
         let lm = LinkManager::new(LinkManager::default_policies());
-        assert_eq!(
-            lm.select(FlightPhase::Airborne, Priority::Critical, 30, &all_up()),
-            Some(LinkKind::Iridium)
-        );
+        assert_eq!(lm.select(FlightPhase::Airborne, Priority::Critical, 30, &all_up()), Some(LinkKind::Iridium));
         assert_eq!(lm.select(FlightPhase::Airborne, Priority::Normal, 30, &all_up()), None);
         assert_eq!(lm.select(FlightPhase::Airborne, Priority::Bulk, 30, &all_up()), None);
     }
@@ -206,15 +184,9 @@ mod tests {
         let mut lm = LinkManager::new(LinkManager::default_policies());
         lm.record_tx(LinkKind::Iridium, 64 * 1024 - 10);
         assert_eq!(lm.select(FlightPhase::Airborne, Priority::Critical, 30, &all_up()), None);
-        assert_eq!(
-            lm.select(FlightPhase::Airborne, Priority::Critical, 10, &all_up()),
-            Some(LinkKind::Iridium)
-        );
+        assert_eq!(lm.select(FlightPhase::Airborne, Priority::Critical, 10, &all_up()), Some(LinkKind::Iridium));
         lm.reset_flight_budgets();
-        assert_eq!(
-            lm.select(FlightPhase::Airborne, Priority::Critical, 30, &all_up()),
-            Some(LinkKind::Iridium)
-        );
+        assert_eq!(lm.select(FlightPhase::Airborne, Priority::Critical, 30, &all_up()), Some(LinkKind::Iridium));
     }
 
     #[test]
@@ -222,15 +194,8 @@ mod tests {
         let mut p = LinkManager::default_policies();
         p.get_mut(&LinkKind::Wifi).unwrap().enabled = false;
         let lm = LinkManager::new(p);
-        let st = vec![
-            up(LinkKind::Wifi, 1),
-            LinkStatus { kind: LinkKind::Cellular, up: false, est_bps: 0 },
-            up(LinkKind::Iridium, 22_000),
-        ];
-        assert_eq!(
-            lm.select(FlightPhase::OnGround, Priority::Critical, 30, &st),
-            Some(LinkKind::Iridium)
-        );
+        let st = vec![up(LinkKind::Wifi, 1), LinkStatus { kind: LinkKind::Cellular, up: false, est_bps: 0 }, up(LinkKind::Iridium, 22_000)];
+        assert_eq!(lm.select(FlightPhase::OnGround, Priority::Critical, 30, &st), Some(LinkKind::Iridium));
     }
 
     #[test]
@@ -240,9 +205,6 @@ mod tests {
         let lm = LinkManager::new(p);
         let mut st = all_up();
         st.push(up(LinkKind::LeoSat, 10_000_000));
-        assert_eq!(
-            lm.select(FlightPhase::Airborne, Priority::Normal, 5000, &st),
-            Some(LinkKind::LeoSat)
-        );
+        assert_eq!(lm.select(FlightPhase::Airborne, Priority::Normal, 5000, &st), Some(LinkKind::LeoSat));
     }
 }

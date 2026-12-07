@@ -113,9 +113,7 @@ fn overview(store: &Store, q: &str) -> rusqlite::Result<String> {
 }
 
 fn urlenc_component(s: &str) -> String {
-    s.bytes()
-        .map(|b| if b.is_ascii_alphanumeric() || b"-_.".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
-        .collect()
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
 fn box_page(store: &Store, id: &str, q: &str) -> rusqlite::Result<String> {
@@ -199,12 +197,7 @@ pub fn serve(server: Server, store: Arc<Mutex<Store>>, cfg: WebConfig) {
     for mut req in server.incoming_requests() {
         let mut body = String::new();
         let _ = req.as_reader().take(MAX_BODY).read_to_string(&mut body);
-        let bearer = req
-            .headers()
-            .iter()
-            .find(|h| h.field.equiv("Authorization"))
-            .and_then(|h| h.value.as_str().strip_prefix("Bearer "))
-            .map(str::to_string);
+        let bearer = req.headers().iter().find(|h| h.field.equiv("Authorization")).and_then(|h| h.value.as_str().strip_prefix("Bearer ")).map(str::to_string);
         let r = {
             let s = store.lock().unwrap();
             handle(&s, &cfg, req.method(), req.url(), bearer.as_deref(), &body)

@@ -166,10 +166,7 @@ table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ddd;
 }
 
 fn read_status(p: &Path) -> serde_json::Value {
-    fs::read(p)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_else(|| serde_json::json!({"phase": "no status (cfbd not running?)"}))
+    fs::read(p).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_else(|| serde_json::json!({"phase": "no status (cfbd not running?)"}))
 }
 
 fn html(body: String, code: u16) -> Response<std::io::Cursor<Vec<u8>>> {
@@ -233,11 +230,7 @@ fn respond(req: Request, resp: Response<std::io::Cursor<Vec<u8>>>) -> std::io::R
 fn main() {
     let mut listen = "127.0.0.1:8080".to_string();
     let mut token_file = "/etc/cfb/maint.token".to_string();
-    let mut p = Paths {
-        status: "/run/cfb/status.json".into(),
-        discretes: "/run/cfb/discretes".into(),
-        confirm: "/run/cfb/ota/confirm".into(),
-    };
+    let mut p = Paths { status: "/run/cfb/status.json".into(), discretes: "/run/cfb/discretes".into(), confirm: "/run/cfb/ota/confirm".into() };
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         let mut val = || args.next().unwrap_or_default();

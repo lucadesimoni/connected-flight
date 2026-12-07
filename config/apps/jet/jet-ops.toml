@@ -1,0 +1,67 @@
+# Copyright (c) 2026 Outthinkx by Luca De Simoni. All rights reserved.
+# Proprietary software, not open source. See LICENSE.
+# Edge app package: twin-engine jet operations monitoring (example).
+# A signed, versioned part: listed in the apps ASCI, signed with
+# `cfb-release sign <key> jet-ops.toml` -> jet-ops.toml.sig.
+# Parameter names follow config/cfb-jet-example.toml: suffix _1 / _2 is the
+# engine. Limits below are EXAMPLES - take them from the AFM / engine manual.
+# Outputs go to maintenance / ops on the ground only, never to the crew.
+
+[app]
+id          = "jet-ops"
+part_number = "CFB-APP-0102"
+version     = "1.0.0"
+
+# ---- exceedances, per engine -------------------------------------------
+[[exceedance]]
+id       = "ITT_HIGH_1"
+param    = "itt_1"
+above    = 800.0            # EXAMPLE limit, deg C
+for_s    = 5
+priority = "high"           # goes out over satcom in flight
+
+[[exceedance]]
+id       = "ITT_HIGH_2"
+param    = "itt_2"
+above    = 800.0
+for_s    = 5
+priority = "high"
+
+[[exceedance]]
+id       = "N1_HIGH_1"
+param    = "n1_1"
+above    = 102.0            # EXAMPLE limit, %
+for_s    = 3
+priority = "high"
+
+[[exceedance]]
+id       = "N1_HIGH_2"
+param    = "n1_2"
+above    = 102.0
+for_s    = 3
+priority = "high"
+
+[[exceedance]]
+id       = "NZ_HIGH"
+param    = "nz_max"         # own accelerometer
+above    = 2.0
+for_s    = 0
+when     = "airborne"
+priority = "high"
+
+# ---- engine trend: one stable-cruise snapshot per flight, both engines --
+[[trend]]
+id             = "ENG_CRUISE"
+params         = ["n1_1", "n2_1", "itt_1", "fuel_flow_1", "n1_2", "n2_2", "itt_2", "fuel_flow_2", "oat", "pressure_altitude"]
+stable_s       = 120
+max_per_flight = 1
+priority       = "normal"
+stable = [
+  { param = "pressure_altitude", band = 100.0, min = 5000.0 },
+  { param = "vs",                abs_max = 300.0 },
+  { param = "n1_1",              band = 2.0 },
+]
+
+# ---- flight summary at engine shutdown ---------------------------------
+[summary]
+enabled = true

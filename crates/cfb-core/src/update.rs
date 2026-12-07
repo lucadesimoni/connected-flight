@@ -113,7 +113,11 @@ impl UpdateGate {
         if !matches!(s.supply_v, Some(v) if v >= self.min_supply_v) {
             b.push(Blocker::SupplyVoltageLow);
         }
-        if b.is_empty() { Ok(()) } else { Err(UpdateError::Conditions(b)) }
+        if b.is_empty() {
+            Ok(())
+        } else {
+            Err(UpdateError::Conditions(b))
+        }
     }
 
     /// Detached Ed25519 signature check against the trusted keys.
@@ -129,9 +133,7 @@ impl UpdateGate {
 
     /// Is this part number + version approved for this hardware?
     pub fn approved(&self, asci: &Asci, part_number: &str, version: &str) -> bool {
-        asci.entries.iter().any(|e| {
-            e.part_number == part_number && e.version == version && e.hw_part_number == self.hw_part_number
-        })
+        asci.entries.iter().any(|e| e.part_number == part_number && e.version == version && e.hw_part_number == self.hw_part_number)
     }
 
     fn verify_sig(&self, data: &[u8], sig: &[u8]) -> Result<(), UpdateError> {
@@ -149,13 +151,7 @@ impl UpdateGate {
     /// Verify the signed ASCI and the signed manifest. Signatures are
     /// detached and cover the exact file bytes, so there is no
     /// canonicalisation step to get wrong.
-    pub fn verify(
-        &self,
-        asci_toml: &[u8],
-        asci_sig: &[u8],
-        manifest_toml: &[u8],
-        manifest_sig: &[u8],
-    ) -> Result<UpdateManifest, UpdateError> {
+    pub fn verify(&self, asci_toml: &[u8], asci_sig: &[u8], manifest_toml: &[u8], manifest_sig: &[u8]) -> Result<UpdateManifest, UpdateError> {
         self.verify_sig(asci_toml, asci_sig)?;
         self.verify_sig(manifest_toml, manifest_sig)?;
         let asci: Asci = parse_toml(asci_toml)?;
@@ -167,11 +163,7 @@ impl UpdateGate {
         let entry = asci
             .entries
             .iter()
-            .find(|e| {
-                e.part_number == m.part_number
-                    && e.version == m.version
-                    && e.hw_part_number == self.hw_part_number
-            })
+            .find(|e| e.part_number == m.part_number && e.version == m.version && e.hw_part_number == self.hw_part_number)
             .ok_or(UpdateError::NotInAsci)?;
         let new_v = parse_semver(&m.version).ok_or_else(|| UpdateError::BadManifest("version".into()))?;
         let cur_v = parse_semver(&self.installed_version).unwrap_or((0, 0, 0));
@@ -217,7 +209,11 @@ fn parse_toml<T: for<'de> Deserialize<'de>>(b: &[u8]) -> Result<T, UpdateError> 
 fn parse_semver(v: &str) -> Option<(u32, u32, u32)> {
     let mut it = v.split('.').map(|p| p.parse::<u32>());
     let r = (it.next()?.ok()?, it.next()?.ok()?, it.next()?.ok()?);
-    if it.next().is_some() { None } else { Some(r) }
+    if it.next().is_some() {
+        None
+    } else {
+        Some(r)
+    }
 }
 
 #[cfg(test)]
@@ -230,22 +226,11 @@ mod tests {
     }
 
     fn gate() -> UpdateGate {
-        UpdateGate {
-            trusted_keys: vec![key().verifying_key()],
-            hw_part_number: "CFB-HW-100".into(),
-            installed_version: "1.2.0".into(),
-            min_supply_v: 12.0,
-        }
+        UpdateGate { trusted_keys: vec![key().verifying_key()], hw_part_number: "CFB-HW-100".into(), installed_version: "1.2.0".into(), min_supply_v: 12.0 }
     }
 
     fn parked() -> AircraftState {
-        AircraftState {
-            phase: FlightPhase::OnGround,
-            engine_running: Some(false),
-            ground_speed_kt: Some(0.0),
-            maintenance_mode: true,
-            supply_v: Some(13.8),
-        }
+        AircraftState { phase: FlightPhase::OnGround, engine_running: Some(false), ground_speed_kt: Some(0.0), maintenance_mode: true, supply_v: Some(13.8) }
     }
 
     fn image() -> Vec<u8> {
@@ -291,13 +276,7 @@ hw_part_number = "CFB-HW-100"
 
     #[test]
     fn every_blocker_is_reported() {
-        let s = AircraftState {
-            phase: FlightPhase::Unknown,
-            engine_running: None,
-            ground_speed_kt: Some(10.0),
-            maintenance_mode: false,
-            supply_v: None,
-        };
+        let s = AircraftState { phase: FlightPhase::Unknown, engine_running: None, ground_speed_kt: Some(10.0), maintenance_mode: false, supply_v: None };
         let Err(UpdateError::Conditions(b)) = gate().check_conditions(&s) else { panic!() };
         assert_eq!(b.len(), 5);
     }
@@ -306,10 +285,7 @@ hw_part_number = "CFB-HW-100"
     fn airborne_blocks_update() {
         let mut s = parked();
         s.phase = FlightPhase::Airborne;
-        assert_eq!(
-            gate().check_conditions(&s),
-            Err(UpdateError::Conditions(vec![Blocker::NotOnGround]))
-        );
+        assert_eq!(gate().check_conditions(&s), Err(UpdateError::Conditions(vec![Blocker::NotOnGround])));
     }
 
     #[test]
@@ -318,10 +294,7 @@ hw_part_number = "CFB-HW-100"
         let man = gate().verify(&a, &sign(&a), &m, &sign(&m)).unwrap();
         assert_eq!(man.version, "1.3.0");
         UpdateGate::verify_image(&man, &image()[..]).unwrap();
-        assert_eq!(
-            UpdateGate::verify_image(&man, &b"tampered bundle!!"[..]),
-            Err(UpdateError::ImageHashMismatch)
-        );
+        assert_eq!(UpdateGate::verify_image(&man, &b"tampered bundle!!"[..]), Err(UpdateError::ImageHashMismatch));
     }
 
     #[test]

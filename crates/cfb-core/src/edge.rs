@@ -33,7 +33,7 @@
 use crate::phase::FlightPhase;
 use crate::queue::Priority;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::{Duration, Instant};
 
@@ -92,14 +92,7 @@ pub struct Limits {
 
 impl Default for Limits {
     fn default() -> Self {
-        Self {
-            max_outputs_per_tick: 4,
-            max_payload: 240,
-            flight_bytes: 16 * 1024,
-            tick_budget_us: 2000,
-            max_overruns: 3,
-            max_backlog: 256,
-        }
+        Self { max_outputs_per_tick: 4, max_payload: 240, flight_bytes: 16 * 1024, tick_budget_us: 2000, max_overruns: 3, max_backlog: 256 }
     }
 }
 
@@ -203,7 +196,9 @@ impl EdgeRuntime {
             // disabled app: its queued outputs were produced while valid).
             let mut sent = 0;
             while sent < lim.max_outputs_per_tick {
-                let Some(o) = s.backlog.pop_front() else { break };
+                let Some(o) = s.backlog.pop_front() else {
+                    break;
+                };
                 if s.bytes_this_flight + o.payload.len() as u64 > lim.flight_bytes {
                     *dropped.entry("flight byte budget").or_default() += 1;
                     continue;
@@ -307,6 +302,38 @@ pub struct AppPackage {
     pub summary: SummaryRule,
 }
 
+/// Parameters the box provides to edge apps on every aircraft (cfbd main
+/// loop), whatever modules are fitted: from the selected position/speed
+/// reference and the phase logic.
+pub const BOX_PARAMS: &[&str] = &["lat", "lon", "gs", "track", "alt", "vs", "engine", "airborne"];
+/// Parameters from the own accelerometer (module `imu`).
+pub const IMU_PARAMS: &[&str] = &["nz_max", "nz_min", "vib", "long_accel"];
+/// Parameters from the own barometer (module `baro`).
+pub const BARO_PARAMS: &[&str] = &["baro_hpa", "baro_alt"];
+
+impl AppPackage {
+    /// Every parameter the package reads (rules, trend sets, stability
+    /// conditions). The summary uses only `BOX_PARAMS` and `nz_max`.
+    pub fn params(&self) -> BTreeSet<String> {
+        let mut p = BTreeSet::new();
+        for e in &self.exceedance {
+            p.insert(e.param.clone());
+        }
+        for t in &self.trend {
+            p.extend(t.params.iter().cloned());
+            p.extend(t.stable.iter().map(|c| c.param.clone()));
+        }
+        p
+    }
+
+    /// Parameters the package reads that `available` does not provide,
+    /// sorted. Empty = the package is compatible with the installation
+    /// (CFB-HLR-086).
+    pub fn missing_params(&self, available: &BTreeSet<String>) -> Vec<String> {
+        self.params().into_iter().filter(|p| !available.contains(p)).collect()
+    }
+}
+
 fn prio_high() -> Priority {
     Priority::High
 }
@@ -347,12 +374,7 @@ impl AppPackage {
     }
 
     /// Verify signature + ASCI listing, then parse (CFB-HLR-083).
-    pub fn load_verified(
-        gate: &crate::update::UpdateGate,
-        asci: &crate::update::Asci,
-        pkg: &[u8],
-        sig: &[u8],
-    ) -> Result<Self, String> {
+    pub fn load_verified(gate: &crate::update::UpdateGate, asci: &crate::update::Asci, pkg: &[u8], sig: &[u8]) -> Result<Self, String> {
         gate.verify_detached(pkg, sig).map_err(|e| format!("{e:?}"))?;
         let p = Self::parse(pkg)?;
         if !gate.approved(asci, &p.app.part_number, &p.app.version) {
@@ -429,8 +451,7 @@ impl EdgeApp for RuleApp {
         // ---- exceedances
         for (r, st) in &mut self.exc {
             let val = v.get(&r.param);
-            let cond = r.when.holds(v.phase)
-                && val.is_some_and(|x| r.above.is_some_and(|a| x > a) || r.below.is_some_and(|b| x < b));
+            let cond = r.when.holds(v.phase) && val.is_some_and(|x| r.above.is_some_and(|a| x > a) || r.below.is_some_and(|b| x < b));
             if cond {
                 let x = val.unwrap();
                 let since = *st.since.get_or_insert(v.t);
@@ -481,11 +502,12 @@ impl EdgeApp for RuleApp {
                 st.sums = vec![0.0; vals.len()];
                 st.n = 0;
             }
-            let stable = r.stable.iter().zip(&conds).zip(&st.refs).all(|((c, x), r0)| {
-                c.band.is_none_or(|b| (x - r0).abs() <= b)
-                    && c.abs_max.is_none_or(|m| x.abs() <= m)
-                    && c.min.is_none_or(|m| *x >= m)
-            });
+            let stable = r
+                .stable
+                .iter()
+                .zip(&conds)
+                .zip(&st.refs)
+                .all(|((c, x), r0)| c.band.is_none_or(|b| (x - r0).abs() <= b) && c.abs_max.is_none_or(|m| x.abs() <= m) && c.min.is_none_or(|m| *x >= m));
             if !stable {
                 st.since = None;
                 continue;
@@ -495,17 +517,8 @@ impl EdgeApp for RuleApp {
             }
             st.n += 1;
             if v.t - st.since.unwrap() >= r.stable_s && st.n > 0 {
-                let body: Vec<String> = r
-                    .params
-                    .iter()
-                    .zip(&st.sums)
-                    .map(|(p, s)| format!("{p}={}", f1(s / st.n as f64)))
-                    .collect();
-                out.push(EdgeOutput {
-                    priority: r.priority,
-                    ttl_s: 0,
-                    payload: format!("TREND {} n={} {}", r.id, st.n, body.join(",")).into_bytes(),
-                });
+                let body: Vec<String> = r.params.iter().zip(&st.sums).map(|(p, s)| format!("{p}={}", f1(s / st.n as f64))).collect();
+                out.push(EdgeOutput { priority: r.priority, ttl_s: 0, payload: format!("TREND {} n={} {}", r.id, st.n, body.join(",")).into_bytes() });
                 st.done_this_flight += 1;
                 st.since = None;
             }
@@ -669,8 +682,12 @@ enabled = true
 
     struct Spammer;
     impl EdgeApp for Spammer {
-        fn id(&self) -> &str { "spam" }
-        fn version(&self) -> &str { "0" }
+        fn id(&self) -> &str {
+            "spam"
+        }
+        fn version(&self) -> &str {
+            "0"
+        }
         fn tick(&mut self, _: &DataView) -> Vec<EdgeOutput> {
             (0..10).map(|_| EdgeOutput { priority: Priority::Critical, ttl_s: 0, payload: vec![b'x'; 100] }).collect()
         }
@@ -678,15 +695,25 @@ enabled = true
 
     struct Panicker;
     impl EdgeApp for Panicker {
-        fn id(&self) -> &str { "boom" }
-        fn version(&self) -> &str { "0" }
-        fn tick(&mut self, _: &DataView) -> Vec<EdgeOutput> { panic!("app bug") }
+        fn id(&self) -> &str {
+            "boom"
+        }
+        fn version(&self) -> &str {
+            "0"
+        }
+        fn tick(&mut self, _: &DataView) -> Vec<EdgeOutput> {
+            panic!("app bug")
+        }
     }
 
     struct Slow;
     impl EdgeApp for Slow {
-        fn id(&self) -> &str { "slow" }
-        fn version(&self) -> &str { "0" }
+        fn id(&self) -> &str {
+            "slow"
+        }
+        fn version(&self) -> &str {
+            "0"
+        }
         fn tick(&mut self, _: &DataView) -> Vec<EdgeOutput> {
             std::thread::sleep(Duration::from_millis(5));
             vec![]
@@ -713,8 +740,12 @@ enabled = true
 
     struct Burst(u32);
     impl EdgeApp for Burst {
-        fn id(&self) -> &str { "burst" }
-        fn version(&self) -> &str { "0" }
+        fn id(&self) -> &str {
+            "burst"
+        }
+        fn version(&self) -> &str {
+            "0"
+        }
         fn tick(&mut self, _: &DataView) -> Vec<EdgeOutput> {
             self.0 += 1;
             if self.0 == 1 {
@@ -789,12 +820,8 @@ enabled = true
         use crate::update::{Asci, AsciEntry, UpdateGate};
         use ed25519_dalek::{Signer, SigningKey};
         let k = SigningKey::from_bytes(&[3u8; 32]);
-        let gate = UpdateGate {
-            trusted_keys: vec![k.verifying_key()],
-            hw_part_number: "CFB-HW-100".into(),
-            installed_version: "1.0.0".into(),
-            min_supply_v: 12.0,
-        };
+        let gate =
+            UpdateGate { trusted_keys: vec![k.verifying_key()], hw_part_number: "CFB-HW-100".into(), installed_version: "1.0.0".into(), min_supply_v: 12.0 };
         let asci = Asci {
             issue: 1,
             entries: vec![AsciEntry {

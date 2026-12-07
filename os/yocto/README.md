@@ -45,7 +45,7 @@ release's SCI are the hashes on the aircraft.
 |---|---|
 | `cfb-bin` | CI-built binaries, checksum-verified |
 | `cfb-config` | systemd units, polkit/udev rules, tmpfiles, default config, `cfb` user, from `os/` and `config/` directly |
-| `cfb-dtoverlay` | sensor overlay `os/dt/cfb-portable-overlay.dts` → boot partition |
+| `cfb-dtoverlay` | sensor overlay `os/boards/rpi5/cfb-portable-overlay.dts` → boot partition |
 | `cfb-image` | root filesystem (one slot) |
 | `cfb-bundle` | RAUC bundle (verity format) |
 | `rauc_%.bbappend` | our `system.conf`, compatible string per hardware part |

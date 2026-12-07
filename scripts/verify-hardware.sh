@@ -63,7 +63,7 @@ if have vcgencmd; then
   else fail "get_throttled=$T: undervoltage or throttling occurred (bit 0/16 = undervoltage): supply or cable too weak"; fi
   U=$(vcgencmd get_config usb_max_current_enable | cut -d= -f2)
   if [ "${U:-0}" != "0" ]; then pass "USB current limit 1.6 A (usb_max_current_enable=$U)"
-  else fail "USB limited to 600 mA: modem + Iridium need usb_max_current_enable=1 (os/dt/config.txt.snippet) with a 5 V / 5 A supply"; fi
+  else fail "USB limited to 600 mA: modem + Iridium need usb_max_current_enable=1 (os/boards/rpi5/config.txt.snippet) with a 5 V / 5 A supply"; fi
 else
   fail "vcgencmd missing (raspi-utils): cannot check power"
 fi

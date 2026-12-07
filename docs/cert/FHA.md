@@ -7,7 +7,7 @@
 > approved document.
 
 Reference: CS 23.2510 / AMC 23.2510 with ASTM F3230 (FAA AC 23.1309-1E for
-comparison). Aircraft classes considered: CS-23 Level 1–4 (incl. PC-12 ≈
+comparison). Aircraft classes considered: CS-23 Level 1–4 (launch types: PC-12 NG/NGX/PRO ≈
 Level 3 / Class III, PC-24 ≈ Level 4 / Class IV, see `docs/07`).
 Two configurations: **portable** (no aircraft connection) and **installed**
 (receive-only interfaces, hardware RF interlock).

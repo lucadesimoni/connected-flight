@@ -6,7 +6,8 @@ source may be publicly visible for viewing only. See [LICENSE](LICENSE).
 
 ## Third-party trademarks
 
-Pilatus, PC-12, PC-24, Honeywell, Primus Apex, Primus Epic, Garmin, G1000,
+Pilatus, PC-12, PC-12 PRO, PC-24, Honeywell, Primus Apex, Primus Epic, Garmin,
+G1000, G3000, G3000 PRIME, Collins Aerospace, Pro Line,
 Pratt & Whitney Canada, PT6, FAST, Williams, Iridium, Certus, Starlink,
 Aspen Avionics, Astronautics, AeroSync, Raspberry Pi, RAUC, WireGuard and
 other names are trademarks of their respective owners. They are used only

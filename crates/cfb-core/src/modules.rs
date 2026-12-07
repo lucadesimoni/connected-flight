@@ -122,17 +122,8 @@ impl Modules {
     /// detected but not configured are reported too, but never used.
     pub fn check_detected(&self, detected: &[&str]) -> Vec<String> {
         let exp = self.expected_ids();
-        let mut out: Vec<String> = exp
-            .iter()
-            .filter(|e| !detected.contains(e))
-            .map(|e| format!("module '{e}' configured but not detected"))
-            .collect();
-        out.extend(
-            detected
-                .iter()
-                .filter(|d| !exp.contains(d))
-                .map(|d| format!("module '{d}' detected but not in installed configuration (ignored)")),
-        );
+        let mut out: Vec<String> = exp.iter().filter(|e| !detected.contains(e)).map(|e| format!("module '{e}' configured but not detected")).collect();
+        out.extend(detected.iter().filter(|d| !exp.contains(d)).map(|d| format!("module '{d}' detected but not in installed configuration (ignored)")));
         out
     }
 }

@@ -112,12 +112,7 @@ pub struct ImuProcessor {
 impl ImuProcessor {
     pub fn new(cfg: &ImuConfig) -> Result<Self, String> {
         let tau_s = 1.0;
-        Ok(Self {
-            mount: Mounting::parse(&cfg.axes)?,
-            g_lp: None,
-            g_rest: None,
-            alpha: (1.0 / (cfg.sample_rate_hz * tau_s)).min(1.0),
-        })
+        Ok(Self { mount: Mounting::parse(&cfg.axes)?, g_lp: None, g_rest: None, alpha: (1.0 / (cfg.sample_rate_hz * tau_s)).min(1.0) })
     }
 
     /// Call when the aircraft is known to be parked (on ground, engine off,
@@ -158,13 +153,7 @@ impl ImuProcessor {
             nz_min = nz_min.min(nz);
         }
         let n = raw.len() as f64;
-        Some(ImuSummary {
-            samples: raw.len() as u32,
-            vib_rms_g: (sum_sq / n).sqrt() as f32,
-            long_accel_g: (sum_long / n) as f32,
-            nz_max,
-            nz_min,
-        })
+        Some(ImuSummary { samples: raw.len() as u32, vib_rms_g: (sum_sq / n).sqrt() as f32, long_accel_g: (sum_long / n) as f32, nz_max, nz_min })
     }
 }
 

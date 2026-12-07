@@ -87,14 +87,7 @@ pub fn parse_sbdix(line: &str) -> Option<Sbdix> {
     if v.len() != 6 {
         return None;
     }
-    Some(Sbdix {
-        mo_status: u8::try_from(v[0]).ok()?,
-        momsn: v[1],
-        mt_status: u8::try_from(v[2]).ok()?,
-        mtmsn: v[3],
-        mt_length: v[4],
-        mt_queued: v[5],
-    })
+    Some(Sbdix { mo_status: u8::try_from(v[0]).ok()?, momsn: v[1], mt_status: u8::try_from(v[2]).ok()?, mtmsn: v[3], mt_length: v[4], mt_queued: v[5] })
 }
 
 /// Parse `+CSQ:<0..5>` (signal bars).
@@ -112,10 +105,7 @@ pub fn from_hex(s: &str) -> Result<Vec<u8>, String> {
     if !s.len().is_multiple_of(2) {
         return Err("odd length".into());
     }
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| e.to_string()))
-        .collect()
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| e.to_string())).collect()
 }
 
 #[cfg(test)]

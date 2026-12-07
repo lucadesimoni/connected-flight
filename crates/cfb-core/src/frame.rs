@@ -299,16 +299,7 @@ mod tests {
 
     #[test]
     fn negative_coordinates_and_wraparound_track() {
-        let p = PositionReport {
-            lat_deg: -33.9,
-            lon_deg: -70.7,
-            alt_ft: -500,
-            gs_kt: 0,
-            track_deg: 360.0,
-            vs_fpm: 0,
-            airborne: false,
-            emergency: true,
-        };
+        let p = PositionReport { lat_deg: -33.9, lon_deg: -70.7, alt_ft: -500, gs_kt: 0, track_deg: 360.0, vs_fpm: 0, airborne: false, emergency: true };
         let b = PositionReport::decode(&p.encode()).unwrap();
         assert!((b.lat_deg + 33.9).abs() < 1e-7);
         assert_eq!(b.track_deg, 0.0);

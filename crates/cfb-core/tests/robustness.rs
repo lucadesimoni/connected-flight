@@ -133,7 +133,7 @@ fn queue_snapshot_loader_never_panics() {
 fn text_formats_never_panic() {
     let mut r = Rng(6);
     let cfg = include_str!("../../../config/cfb-portable-pi5.toml");
-    let app = include_str!("../../../config/apps/turboprop-ops.toml");
+    let app = include_str!("../../../config/apps/turboprop/turboprop-ops.toml");
     let csv = "#x\n  Lcl Date, Latitude, Longitude, GndSpd\n2026-11-08, 47.0, 8.3, 12.5\n";
     for i in 0..2_000u32 {
         // Config and app packages are signed, but must still never crash

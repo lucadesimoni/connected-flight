@@ -14,7 +14,7 @@
 | Application | Rust, `#![forbid(unsafe_code)]`, no async runtime | Memory safety, deterministic 1 Hz loop, ~600 KB binary |
 | I/O adapters | `cfb-io` (separate service): gpsd, libgpiod, ModemManager, iwd, Certus AT driver | Keeps drivers out of the decision logic; writes one input line/s |
 | Ground link security | One WireGuard tunnel per bearer to the operator ground service | Outbound only, small, fast handshake over satcom; policy routing by source address pins each tunnel to its bearer |
-| Air-ground protocol | CFB frames in UDP, acked by sequence number (`cfbd/transport.rs`, reference ground: `cfb-ground`) | End-to-end delivery, no TCP head-of-line blocking on lossy satcom |
+| Air-ground protocol | CFB frames in UDP, acked by sequence number (`cfb-drivers/link_udp.rs`, reference ground: `cfb-ground`) | End-to-end delivery, no TCP head-of-line blocking on lossy satcom |
 | Edge apps | Declarative signed rule packages (`cfb-core::edge`), see `06-edge-apps.md` | Results instead of raw data on paid links |
 
 ## Modules in software
@@ -90,6 +90,7 @@ the HLR tests meaningful: the tests exercise the same code that flies.
 | CFB-HLR-082 | A panicking or CPU-overrunning app shall be disabled without affecting others | `edge.rs` | `panicking_app_is_disabled_others_continue`, `cpu_overrun_disables_after_limit` |
 | CFB-HLR-083 | App packages shall be signed and listed in the ASCI | `edge.rs` `load_verified` | `signed_package_must_be_in_asci` |
 | CFB-HLR-085 | Edge outputs beyond the per-tick rate shall wait in a bounded per-app backlog and be sent in order on following ticks; only outputs beyond the backlog limit or the flight budget are dropped, and drops are reported aggregated per reason | `edge.rs` `EdgeRuntime::tick` | `burst_is_delivered_completely_over_following_ticks`, `backlog_overflow_drops_only_the_excess`, `runtime_rate_limits_and_budget`, `limits_from_older_config_without_new_field` |
+| CFB-HLR-086 | Before installation, every parameter an edge app package reads shall be shown to be provided by the box, a fitted sensor module or the installation's ARINC 429 label table (`cfbd --check`); each aircraft type profile shall pass this check with its app packages | `edge.rs` `AppPackage::missing_params`, `config.rs` `Config::edge_params`, `cfbd --check` | `every_type_profile_supports_its_edge_apps`, `pilatus_launch_types_share_one_pc12_app_and_split_pc24_engines`, `missing_parameters_are_reported` |
 | CFB-HLR-084 | Exceedance, trend and summary rules per package definition | `edge.rs` `RuleApp` | `exceedance_start_and_end`, `short_exceedance_not_reported`, `trend_needs_stability_and_reports_once_per_flight`, `summary_at_engine_stop` |
 | CFB-HLR-091 | Iridium SBD: frames batched into ≤ 340-byte MO messages; acked only on gateway success (MO status 0–4); duplicates suppressed; weak signal holds frames | `sbd.rs`, `cfb-drivers/link_sbd.rs` | `pack_respects_limit_and_roundtrips`, `parse_modem_responses`, `link_batches_frames_and_acks_after_gateway_ok`, `no_ack_without_gateway_success_and_link_goes_down`, `weak_signal_holds_frames`, `oversize_frame_refused_up_front` |
 | CFB-HLR-111 | Input lines: bulk tokens last (IMU, then ARINC); an over-long line is cut so only bulk tail data is lost; ARINC words must be exactly 8 hex digits; cuts are counted and reported (status, health at most once a minute) | `cfbd/input.rs`, `cfb-io`, `cfbd` | `truncated_line_keeps_early_tokens_and_drops_partial_words`, `long_lines_and_bad_utf8_do_not_stop_input`; load test docs/17 |
@@ -97,7 +98,7 @@ the HLR tests meaningful: the tests exercise the same code that flies.
 | CFB-HLR-110 | Every parser of external data (frames, SBD, NMEA, ARINC, queue snapshot, config, app packages, CSV logs, input lines) shall reject malformed input without panicking or unbounded memory use | all parsers; `cfbd/input.rs` | `tests/robustness.rs` (6 suites × 20 000 inputs), `long_lines_and_bad_utf8_do_not_stop_input` |
 | CFB-HLR-092 | Iridium MT (uplink) messages shall be read when a session reports one, decoded as CFB frames and delivered as uplink; follow-up sessions while more are queued, without resending MO data | `cfb-drivers/link_sbd.rs` | `modem_reads_mt_after_session`, `mt_messages_arrive_as_uplink_and_queue_is_drained` |
 | CFB-HLR-100 | Status lights: green = radios allowed (blink: no link yet), amber = radios forced off (blink: phase unknown), red = fault; green and amber never together | `status.rs`, `cfb-drivers/led.rs` | `green_and_amber_never_both_on`, `typical_states`, `writes_only_on_change` |
-| CFB-HLR-090 | Only frames from the configured ground address shall be accepted; link up/down from ground replies (strict) or unanswered sends (metered) | `cfbd/transport.rs` | `send_ack_and_uplink_roundtrip`, `foreign_sender_ignored`, `metered_bearer_optimistic_until_unanswered` |
+| CFB-HLR-090 | Only frames from the configured ground address shall be accepted; link up/down from ground replies (strict) or unanswered sends (metered) | `cfb-drivers/link_udp.rs` | `send_ack_and_uplink_roundtrip`, `foreign_sender_ignored`, `metered_bearer_optimistic_until_unanswered` |
 
 ## Phase logic
 

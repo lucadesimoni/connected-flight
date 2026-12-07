@@ -57,7 +57,11 @@ pub trait Inputs {
 }
 
 fn opt<T: std::str::FromStr>(v: &str) -> Option<T> {
-    if v == "-" { None } else { v.parse().ok() }
+    if v == "-" {
+        None
+    } else {
+        v.parse().ok()
+    }
 }
 
 pub fn link_kind(s: &str) -> Option<LinkKind> {
@@ -78,7 +82,9 @@ pub struct LineInputs<R: BufRead> {
 pub fn parse_line(line: &str, links: &mut BTreeMap<LinkKind, LinkStatus>) -> Sample {
     let mut s = Sample::default();
     for kv in line.split_whitespace() {
-        let Some((k, v)) = kv.split_once('=') else { continue };
+        let Some((k, v)) = kv.split_once('=') else {
+            continue;
+        };
         match k {
             "t" => s.t = v.parse().unwrap_or(0.0),
             "wow" => s.wow = opt::<u8>(v).map(|x| x != 0),

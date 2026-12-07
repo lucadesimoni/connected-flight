@@ -115,8 +115,7 @@ impl PhaseDetector {
     /// otherwise a takeoff roll with lost GNSS would keep the ground radios
     /// on up to the margin.
     fn baro_says_airborne(&self, i: &PhaseInputs) -> bool {
-        self.cfg.baro_cue
-            && matches!((self.ground_alt_ft, i.pressure_alt_ft), (Some(g), Some(a)) if a - g > self.cfg.baro_air_margin_ft)
+        self.cfg.baro_cue && matches!((self.ground_alt_ft, i.pressure_alt_ft), (Some(g), Some(a)) if a - g > self.cfg.baro_air_margin_ft)
     }
 
     fn indicate(&self, i: &PhaseInputs) -> Option<FlightPhase> {

@@ -47,9 +47,7 @@ fn main() {
                 die("refusing to overwrite an existing key file");
             }
             let mut seed = [0u8; 32];
-            fs::File::open("/dev/urandom")
-                .and_then(|mut f| f.read_exact(&mut seed))
-                .unwrap_or_else(|e| die(&e.to_string()));
+            fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut seed)).unwrap_or_else(|e| die(&e.to_string()));
             fs::write(&a[2], seed).unwrap_or_else(|e| die(&e.to_string()));
             #[cfg(unix)]
             {

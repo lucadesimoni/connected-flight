@@ -6,10 +6,18 @@ only; no licence to use, copy, modify or install it is granted without a
 written agreement with Outthinkx. See
 [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md). Licensing: outthinkx@gmail.com
 
-A low-power connectivity unit for **EASA CS-23 aeroplanes** (Level 1–4), built
-on the **Raspberry Pi 5 / Compute Module 5**. It sends data **in flight over
-satcom** and **on ground over LTE/5G or Wi-Fi**. It is designed to be
-installed as a **minor change** with **DAL D field-loadable software**.
+A low-power connectivity unit for **EASA CS-23 aeroplanes** (Level 1–4). It
+sends data **in flight over satcom** and **on ground over LTE/5G or Wi-Fi**,
+and is designed to be installed as a **minor change** with **DAL D
+field-loadable software**.
+
+* **Launch types:** Pilatus **PC-12 NG / NGX**, **PC-12 PRO** and **PC-24**,
+  each with a complete type profile, edge app and compatibility check
+  ([docs/07](docs/07-aircraft-installation.md)). The same box and software
+  fit any CS-23 type through a type profile.
+* **Platform:** any 64-bit Linux board with standard interfaces; reference
+  hardware **Raspberry Pi 5** (bench, portable kit) and **Compute Module 5**
+  (integrated unit) ([docs/18](docs/18-portability.md)).
 
 * **Modular:** a base unit (CM5, power, discretes, Wi-Fi) plus plug-in
   modules:
@@ -46,13 +54,17 @@ installed as a **minor change** with **DAL D field-loadable software**.
   * It installs only when parked, engine off and confirmed by a technician.
     The reboot waits until it is safe, and rollback is automatic.
 * **One software for all CS-23 types:** the aircraft-specific values are in a
-  signed config file.
+  signed type profile; `cfbd --check` proves a profile provides every
+  parameter its edge apps read.
 
 > **Status:** engineering prototype. The core logic is tested and the
 > certification strategy is documented. Still to do: hardware qualification
 > and the approval itself. See *Status* below.
 
 ## Documentation
+
+Index with reading paths per role, conventions and glossary:
+[docs/README.md](docs/README.md).
 
 | Doc | Content |
 |---|---|
@@ -62,10 +74,10 @@ installed as a **minor change** with **DAL D field-loadable software**.
 | [04 Software architecture](docs/04-software-architecture.md) | Stack, HLR table with traceability to tests, phase logic, data efficiency |
 | [05 Update process](docs/05-update-process.md) | Release, signing, ASCI, OTA download/verify/install, A/B rollback, records |
 | [06 Edge apps](docs/06-edge-apps.md) | In-box computing: containment argument, rule packages, release |
-| [07 PC-12 / PC-24](docs/07-pc12-pc24-installation.md) | Certification basis, data access, Starlink/antennas, environment, sequence |
-| [08 Avionics data access](docs/08-avionics-data-access.md) | Honeywell Apex/Epic maintenance port, ACMS/CMC, ARINC 429/717, QARs, Garmin logs, legal limits, competitors |
+| [07 Aircraft installation](docs/07-aircraft-installation.md) | Aircraft classes, launch types PC-12 NG/NGX, PC-12 PRO, PC-24 with compatibility matrix, data access, antennas, adding a type |
+| [08 Avionics data access](docs/08-avionics-data-access.md) | Honeywell, Garmin and other avionics: data paths, maintenance ports, QARs, legal limits, competitors |
 | [09 Ownership & commercialisation](docs/09-ownership-and-commercialisation.md) | IP protection, employment check, trademarks, business models, company setup |
-| [10 Bench & portable test](docs/10-bench-and-portable-test.md) | Pi 5 + Wi-Fi + 4G + WireGuard setup, 16 tests, rules for carrying it as a portable device |
+| [10 Bench & portable test](docs/10-bench-and-portable-test.md) | Pi 5 + Wi-Fi + 4G + WireGuard setup, tests T1–T24, rules for carrying it as a portable device |
 | [11 Hardware components](docs/11-hardware-components.md) | Parts for the portable unit and the integrated (certifiable) unit, power, cost, sequence |
 | [12 Architecture & long-term support](docs/12-architecture-and-extension.md) | Layers, extension points, compatibility rules, quality gates, release/support model |
 | [13 Security & robustness review](docs/13-security-review.md) | Attack surface, findings and fixes, accepted risks, open items |
@@ -73,45 +85,56 @@ installed as a **minor change** with **DAL D field-loadable software**.
 | [15 OEM route](docs/15-oem-certification-and-production.md) | Certification by the OEM's DO, production by its PO, deliverables, production options, licence/escrow |
 | [16 Interface control (ICD)](docs/16-interface-control.md) | Electrical, RF, data and software interfaces of the integrated unit |
 | [17 Load test](docs/17-load-test.md) | Bus, edge and burst load test: method, results, findings, rerun on the target |
+| [18 Portability](docs/18-portability.md) | Hardware platforms and aircraft types: what is portable, how to port a board or add a type |
 | [cert/](docs/cert/README.md) | Drafts: FHA, PSAC, SDP, SVP, SCMP, SQAP (inputs for the OEM's DO) |
 
 ## Repository layout
 
 ```
-crates/cfb-core   decisions, no I/O: arinc429, gnss, imu, reference, modules, phase, link, queue,
-                  frame, edge, ota, update, status, sbd, datalog, config
+crates/cfb-core     decisions, no I/O (the DAL D part): arinc429, gnss, imu, reference,
+                    modules, phase, link, queue, frame, edge, ota, update, status, sbd,
+                    datalog, config
 crates/cfb-drivers  hardware/network I/O: LinkDriver trait (UDP/WireGuard, Iridium SBD),
-                  IIO accelerometer/barometer, NMEA serial, discretes, LEDs
-crates/cfbd       daemon (1 Hz loop), transport, OTA executor, simulator;
-                  bins: cfb-release (signing), cfb-ground (reference ground service),
-                        cfb-replay (edge apps over existing flight logs, on the ground),
-                        cfb-a429-survey (bench check of an ARINC label table),
-                        cfb-io (I/O adapter: USB GNSS, discretes file/GPIO)
-os/net, scripts   WireGuard per bearer (make-wg.sh), NetworkManager profiles,
-                  box installer (install-box.sh)
-ground/           ground server: WireGuard hub, cfb-ground with log, OTA HTTP
-config/cfb.toml          full build: ARINC + GNSS/IMU + Wi-Fi + 5G + Iridium
-config/cfb-minimal.toml  ground build: GNSS/IMU + Wi-Fi + 4G, no ARINC, no satcom
-config/cfb-pc12-example.toml  PC-12-class: ARINC + 5G + Starlink + Iridium, transport, OTA, edge
-config/apps/             example edge app package (turboprop ops)
-config/cfb-bench-pi5.toml  bench Pi 5: GNSS + Wi-Fi + 4G, WireGuard, RF inhibit
-config/cfb-portable-pi5.toml  portable kit: + IMU, barometer, radio switch, LEDs, power-fail, Iridium SBD
-os/rauc           RAUC A/B slot configuration
-os/systemd        hardened service units, watchdog, mark-good
-docs/             engineering and certification documents
+                    IIO accelerometer/barometer, NMEA serial, discretes, LEDs
+crates/cfbd         daemon (1 Hz loop), OTA executor, simulator; bins:
+                      cfb-io          I/O adapter (GNSS, IIO sensors, discretes)
+                      cfb-release     signing (keys, manifests, ASCI)
+                      cfb-replay      edge apps over existing flight logs, on the ground
+                      cfb-a429-survey bench check of an ARINC label table
+                      cfb-loadgen     load generator (docs/17)
+crates/cfb-ground   reference ground service: receiver, SQLite store, web view, SBD webhook
+crates/cfb-maint    maintenance page (separate process)
+config/types/       aircraft type profiles: launch types Pilatus PC-12 NG/NGX, PC-12 PRO, PC-24
+config/apps/        edge app packages: pc12/, pc24/ (launch types), turboprop/, jet/ (examples)
+config/*.toml       generic examples: cfb.toml (full build), cfb-minimal.toml (no ARINC),
+                    cfb-turboprop-example.toml, cfb-jet-example.toml,
+                    cfb-bench-pi5.toml, cfb-portable-pi5.toml (reference hardware)
+os/boards/rpi5/     board-specific files of the reference platform (device tree, pins)
+os/systemd, os/rauc, os/net, os/udev, os/polkit, os/yocto
+                    services, A/B update, networking, image (board-independent)
+ground/             ground server installation (WireGuard hub, cfb-ground, OTA HTTP)
+scripts/            check.sh (quality gate), doccheck.py, evidence.py, sci.py,
+                    loadtest.sh, verify-hardware.sh, installers, make-wg.sh
+docs/               engineering and certification documents (index: docs/README.md)
 ```
 
 ## Build and run
 
 ```sh
-cargo test                                    # 118 HLR-traced tests
+scripts/check.sh                              # the quality gate (same as CI)
+cargo test                                    # 156 tests, HLR-traced
 cargo run --release --bin cfbd -- --config config/cfb.toml --simulate
 cargo run --release --bin cfbd -- --config config/cfb.toml --simulate --hard-landing
 cargo run --release --bin cfbd -- --config config/cfb-minimal.toml --simulate
-cargo run --release --bin cfbd -- --config config/cfb-pc12-example.toml --simulate --apps config/apps
+cargo run --release --bin cfbd -- --config config/cfb-turboprop-example.toml --simulate --apps config/apps/turboprop
+
+# launch types: compatibility check, then a simulated flight
+cargo run --release --bin cfbd -- --config config/types/pilatus-pc12-ng-ngx.toml --apps config/apps/pc12 --check
+cargo run --release --bin cfbd -- --config config/types/pilatus-pc12-pro.toml --apps config/apps/pc12 --simulate
+cargo run --release --bin cfbd -- --config config/types/pilatus-pc24.toml --apps config/apps/pc24 --simulate
 ```
 
-The PC-12-class run shows the full chain:
+The turboprop example run shows the full chain:
 
 ```
 [   520s] EDGE tprop-ops|TREND ENG_CRUISE n=121 torque=85.0,itt=720.0,ng=97.0,...
@@ -171,10 +194,14 @@ cfb-release verify <pubkey-hex> manifest.toml
 | Area | State |
 |---|---|
 | Core logic (phase, links, queue, framing, update gate) | Done, unit-tested |
+| Launch type profiles PC-12 NG/NGX, PC-12 PRO, PC-24 + edge apps, `cfbd --check` | Done; checked and simulated in CI. ARINC labels and limits are placeholders until the Pilatus ICD and AFM data |
+| Load test (bus maximum, 128 rules, bursts, link outage) | Done on a dev machine (docs/17); rerun on the Pi with `scripts/loadtest.sh` |
+| Consistency of docs, links, file references, type-profile tests | Checked automatically (`scripts/doccheck.py`) |
 | ARINC 429 decoder, own GNSS (NMEA), IMU processing, reference selection, module checks | Done, unit-tested |
 | Daemon loop, simulation, systemd/watchdog, queue persistence | Done |
 | Release signing tool | Done |
-| `cfb-io` adapters (ARINC SPI driver, GNSS UART, IMU via IIO, gpiod, ModemManager, Certus AT driver, ID EEPROMs) | **To do** |
+| `cfb-io` adapters: GNSS UART, IMU and barometer via IIO, discretes via gpiod | Done; tested with fakes, on hardware per docs/10 |
+| ARINC 429 receiver driver (SPI), Certus AT driver, module ID EEPROMs | **To do** (the `a429=` line interface is defined and load-tested) |
 | Base board and module PCBs | **To do** |
 | Air-ground transport (UDP per bearer, acks, retry, link health), reference ground service | Done, tested on localhost |
 | Edge app runtime + rule packages (exceedance, trend, summary) | Done, unit-tested |

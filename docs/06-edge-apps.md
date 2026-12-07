@@ -40,7 +40,7 @@ test on the simulator, ASCI update), not a re-verification of the box.
 
 ## Package format
 
-See `config/apps/turboprop-ops.toml`. Parameter names are the standard
+See `config/apps/turboprop/turboprop-ops.toml`. Parameter names are the standard
 ones (`lat lon gs track alt vs engine airborne nz_max nz_min vib
 long_accel`) plus every ARINC parameter from `[[arinc429.labels]]`.
 
@@ -78,14 +78,30 @@ AFM, the engine manual and the operator's FDM programme.
 
 ## Release and loading
 
-1. Write or change the package; run it on the simulator:
-   `cfbd --config <aircraft config> --simulate --apps <dir>`.
+1. Write or change the package. Check it against every type profile it is
+   meant for, then run it on the simulator:
+   `cfbd --config <type profile> --apps <dir> --check` (every parameter the
+   package reads is provided, CFB-HLR-086) and
+   `cfbd --config <type profile> --apps <dir> --simulate`.
 2. Review (engineering + whoever owns the limits).
 3. Sign: `cfb-release sign release.key tprop-ops.toml` → `tprop-ops.toml.sig`.
 4. Add `CFB-APP-0101 1.0.0` to the apps ASCI and sign it.
 5. Deliver with an OTA bundle (`/etc/cfb/apps`) or as a separate small
    package into `/data/cfb/apps`. Packages load at start; an unsigned or
    unlisted package is skipped and reported.
+
+## Packages in this repository
+
+| Package | Part number | For | Parameters |
+|---|---|---|---|
+| `config/apps/pc12/pc12-ops.toml` | CFB-APP-0201 | Pilatus PC-12 NG, NGX, PRO (launch types) | torque, ITT, Ng, Np, fuel flow, oil, own Nz |
+| `config/apps/pc24/pc24-ops.toml` | CFB-APP-0202 | Pilatus PC-24 (launch type) | per engine (`_1`, `_2`): N1, N2, ITT, fuel flow, oil; own Nz |
+| `config/apps/turboprop/turboprop-ops.toml` | CFB-APP-0101 | generic turboprop example | torque, ITT, Ng, fuel flow |
+| `config/apps/jet/jet-ops.toml` | CFB-APP-0102 | generic twin-jet example | per engine: N1, N2, ITT, fuel flow |
+
+Limits in all of them are placeholders until taken from the AFM and the
+engine manuals. Common parameter names (docs/07 section 1) let one package
+serve every variant of a type family.
 
 ## Typical apps
 

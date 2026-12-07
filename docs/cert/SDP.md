@@ -22,7 +22,7 @@
 | Build | cargo, `Cargo.lock` committed, reproducible build in CI |
 | Target | aarch64 Linux (Raspberry Pi 5 / CM5) |
 | Configuration management | git; `main` + release branches (SCMP) |
-| CI | GitHub Actions: clippy, tests, simulations, arm64 build, evidence |
+| CI | GitHub Actions: `scripts/check.sh` (format, clippy, tests, consistency, simulations, type-profile checks), arm64 build, evidence |
 
 ## 3. Process per change
 

@@ -32,7 +32,7 @@ rough orders of magnitude for planning, not quotes.
 | Real-time clock | Official RTC battery for the Pi 5 | Correct time before GNSS fix | ✅ (OS) |
 | GNSS | **u-blox M9 / M10 receiver on USB** (e.g. NEO-M9N / MAX-M10S boards), or **ZED-F9P** for dual-frequency | Fast fix, multi-constellation, shows up as `/dev/ttyACM0` | ✅ `cfb-io` |
 | GNSS antenna | Active patch antenna with cable, mounted on the glare shield (window view), or a suction mount | A cockpit roof blocks a lot; the antenna position matters more than the receiver | – |
-| Accelerometer (IMU) | **ST ISM330DHCX** (industrial, ±16 g) breakout on I²C/SPI | Engine-on from vibration, touchdown Nz, turbulence | ✅ IIO reader (`cfb-drivers::iio`), overlay `os/dt/` |
+| Accelerometer (IMU) | **ST ISM330DHCX** (industrial, ±16 g) breakout on I²C/SPI | Engine-on from vibration, touchdown Nz, turbulence | ✅ IIO reader (`cfb-drivers::iio`), overlay `os/boards/rpi5/` |
 | Barometer (optional) | **Bosch BMP390** or MS5611 breakout | Cabin pressure altitude (≈ static in unpressurised aircraft) | ✅ altitude source when no aircraft data (`reference::apply_baro`) |
 | 4G modem | **Quectel EG25-G** (LTE Cat 4, global bands) in a **USB enclosure**, QMI/MBIM mode | Controllable by ModemManager (radio on/off works); good band coverage in Europe | ✅ |
 | 5G alternative | Quectel RM520N-GL in a USB 3 enclosure | Faster uploads, but 2–3× the power and heat | ✅ |
@@ -78,7 +78,7 @@ cabin. Private GA flights: secure it, and keep it cool.
 ### A.4 Software for the full portable kit: done
 
 All items are implemented and tested (fakes for sensors and modem); see
-`config/cfb-portable-pi5.toml`, `os/dt/`, `os/udev/` and tests T17–T24 in
+`config/cfb-portable-pi5.toml`, `os/boards/rpi5/`, `os/udev/` and tests T17–T24 in
 `docs/10`. Still open: reading Iridium uplink (MT) messages, and using the
 barometer as a phase cue (today it is an altitude source).
 

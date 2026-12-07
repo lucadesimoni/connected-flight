@@ -10,7 +10,7 @@
 //     driver identifies the BMP390 by its chip ID. Address 0x77 (Adafruit
 //     4816 default, SDO high) | 0x76 (SDO low).
 //
-// Build:   dtc -@ -I dts -O dtb -o cfb-portable.dtbo os/dt/cfb-portable-overlay.dts
+// Build:   dtc -@ -I dts -O dtb -o cfb-portable.dtbo os/boards/rpi5/cfb-portable-overlay.dts
 // Install: cp cfb-portable.dtbo /boot/firmware/overlays/
 // Use:     dtparam=i2c_arm=on
 //          dtoverlay=cfb-portable                      (0x6a / 0x77)

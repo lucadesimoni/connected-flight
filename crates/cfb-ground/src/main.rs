@@ -41,8 +41,7 @@ fn read_token(path: &Option<String>) -> Option<String> {
 /// MT payload (hex) carrying one text frame.
 fn encode_sbd(text: &str) -> Result<String, String> {
     let now = receive::now_unix() as u64;
-    let f = Frame { msg_type: MsgType::Text, seq: 0, time: now.saturating_sub(EPOCH_2020) as u32, payload: text.as_bytes().to_vec() }
-        .encode();
+    let f = Frame { msg_type: MsgType::Text, seq: 0, time: now.saturating_sub(EPOCH_2020) as u32, payload: text.as_bytes().to_vec() }.encode();
     let (p, ids) = cfb_core::sbd::pack([(0, &f[..])], 270);
     if ids.is_empty() {
         return Err("text too long for one MT message".into());
@@ -123,9 +122,11 @@ fn main() {
             eprintln!("cfb-ground: http {addr}: {e}");
             std::process::exit(1)
         });
-        println!("cfb-ground: web on http://{addr} (view token: {}, SBD webhook: {})",
+        println!(
+            "cfb-ground: web on http://{addr} (view token: {}, SBD webhook: {})",
             if cfg.view_token.is_some() { "required" } else { "none" },
-            if cfg.webhook_token.is_some() { "enabled" } else { "disabled" });
+            if cfg.webhook_token.is_some() { "enabled" } else { "disabled" }
+        );
         let s2 = store.clone();
         std::thread::spawn(move || web::serve(server, s2, cfg));
     }

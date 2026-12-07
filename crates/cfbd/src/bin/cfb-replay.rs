@@ -4,7 +4,7 @@
 //! cfb-replay - run edge app packages over an existing avionics flight log
 //! (e.g. a Garmin-style CSV data log from the SD card), on the ground.
 //!
-//!   cfb-replay --apps config/apps log_260108_100000_HBXXX.csv [more.csv ...]
+//!   cfb-replay --apps config/apps/turboprop log_260108_100000_HBXXX.csv [more.csv ...]
 //!
 //! Same rule interpreter as on board, no aircraft installation needed.
 //! Phase comes from ground speed (WoW is not in the log); engine running
@@ -16,7 +16,7 @@ use cfb_core::phase::{PhaseConfig, PhaseDetector, PhaseInputs};
 use std::collections::BTreeMap;
 
 fn main() {
-    let mut apps_dir = "config/apps".to_string();
+    let mut apps_dir = "config/apps/turboprop".to_string();
     let mut logs = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {

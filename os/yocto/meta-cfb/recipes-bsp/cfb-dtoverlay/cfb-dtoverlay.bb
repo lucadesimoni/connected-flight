@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Outthinkx by Luca De Simoni. All rights reserved.
 # Proprietary software, not open source. See LICENSE.
-SUMMARY = "CFB sensor device-tree overlay (os/dt/cfb-portable-overlay.dts) for the boot partition"
+SUMMARY = "CFB sensor device-tree overlay (os/boards/rpi5/cfb-portable-overlay.dts) for the boot partition"
 LICENSE = "CLOSED"
 inherit deploy
 DEPENDS = "dtc-native"
-FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../dt:"
+FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../boards/rpi5:"
 SRC_URI = "file://cfb-portable-overlay.dts"
 S = "${WORKDIR}"
 do_compile() {

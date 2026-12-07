@@ -65,8 +65,8 @@ verify script to confirm on your build.
 | 31 | GPIO6 | X1200 power-loss (via the UPS's pogo pins) |
 | 36 | GPIO16 | X1200 charge control (reserved, leave unconnected) |
 
-`config.txt`: append `os/dt/config.txt.snippet` (I²C, UART0, sensor
-overlay, LEDs, USB current). `io.env`: `os/systemd/io.env.portable-kit`
+`config.txt`: append `os/boards/rpi5/config.txt.snippet` (I²C, UART0, sensor
+overlay, LEDs, USB current). `io.env`: `os/boards/rpi5/io.env.portable-kit`
 (installed with `CFB_KIT=portable sudo -E scripts/install-box.sh`).
 
 ## 3. Power budget (portable)

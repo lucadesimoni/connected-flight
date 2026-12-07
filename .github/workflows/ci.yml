@@ -9,13 +9,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
-      - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test --workspace
-      - run: cargo run --release --bin cfbd -- --config config/cfb.toml --simulate
-      - run: cargo run --release --bin cfbd -- --config config/cfb.toml --simulate --hard-landing
-      - run: cargo run --release --bin cfbd -- --config config/cfb-minimal.toml --simulate
-      - run: cargo run --release --bin cfbd -- --config config/cfb-pc12-example.toml --simulate --apps config/apps
+          components: clippy, rustfmt
+      # The same gate as locally: format, clippy, tests, consistency,
+      # simulations of every example and aircraft type profile.
+      - run: sh scripts/check.sh
   evidence:
     # Certification evidence for every push: requirements-to-test trace
     # matrix (fails on missing/failed tests) and Software Configuration Index.

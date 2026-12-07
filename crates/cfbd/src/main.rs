@@ -15,7 +15,8 @@
 //!   cfbd --config /etc/cfb/cfb.toml                    # live, inputs on stdin
 //!   cfbd --config config/cfb.toml --simulate           # scripted demo flight
 //!   cfbd --config config/cfb.toml --simulate --hard-landing
-//!   cfbd --config config/cfb-pilatus-example.toml --simulate --apps config/apps
+//!   cfbd --config config/cfb-turboprop-example.toml --simulate --apps config/apps/turboprop
+//!   cfbd --config <aircraft config> --apps <app dir> --check   (installation check)
 
 mod input;
 mod ota_exec;
@@ -24,22 +25,22 @@ mod status_out;
 
 use cfb_core::arinc429::{Decoder, Ssm, Word};
 use cfb_core::edge::{AppPackage, DataView, EdgeRuntime, RuntimeEvent};
-use cfb_core::ota::{Ota, OtaCmd, OtaCtx, OtaState};
 use cfb_core::frame::EPOCH_2020;
 use cfb_core::gnss::NmeaParser;
 use cfb_core::imu::{EngineVibDetector, ImuProcessor};
+use cfb_core::ota::{Ota, OtaCmd, OtaCtx, OtaState};
 use cfb_core::reference;
 use cfb_core::status::{self, Fault, Lights, StatusInputs};
+use cfb_core::*;
 use cfb_drivers::led::{Indicator, SysfsLed};
 use cfb_drivers::link::{LinkDriver, Rx};
 use cfb_drivers::link_sbd::SbdLink;
 use cfb_drivers::link_udp::UdpBearer;
-use std::collections::BTreeSet;
-use cfb_core::*;
 use input::{Inputs, LineInputs};
-use std::path::Path;
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::os::unix::net::UnixDatagram;
+use std::path::Path;
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -53,10 +54,7 @@ fn sd_notify(msg: &str) {
 }
 
 fn now_2020() -> u32 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs().saturating_sub(EPOCH_2020) as u32)
-        .unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs().saturating_sub(EPOCH_2020) as u32).unwrap_or(0)
 }
 
 struct Out {
@@ -103,11 +101,15 @@ fn load_apps(cfg: &Config, gate: &UpdateGate, simulate: bool, dirs: &[String]) -
         println!("edge: SIMULATION - app signatures not checked");
     }
     for dir in dirs {
-        let Ok(rd) = std::fs::read_dir(dir) else { continue };
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            continue;
+        };
         let mut files: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect();
         files.sort();
         for f in files {
-            let Ok(bytes) = std::fs::read(&f) else { continue };
+            let Ok(bytes) = std::fs::read(&f) else {
+                continue;
+            };
             let pkg = match &asci {
                 None => AppPackage::parse(&bytes),
                 Some(a) => match std::fs::read(format!("{}.sig", f.display())) {
@@ -127,6 +129,48 @@ fn load_apps(cfg: &Config, gate: &UpdateGate, simulate: bool, dirs: &[String]) -
     rt
 }
 
+/// `cfbd --check`: is this configuration plus these edge apps a complete,
+/// consistent installation? The configuration is already validated when it
+/// loads (modules, links, transport, OTA). Here every app package must parse
+/// and every parameter it reads must be provided by the box, a fitted
+/// sensor module or the ARINC 429 label table (CFB-HLR-086). Signatures are
+/// not checked (that happens at load on the box). Returns the exit code.
+fn check_installation(cfg: &Config, dirs: &[String]) -> i32 {
+    let available = cfg.edge_params();
+    println!("config: {} ({}), modules: {}", cfg.aircraft.registration, cfg.aircraft.aircraft_type, cfg.modules.expected_ids().join(", "));
+    println!("config: valid; {} ARINC 429 labels; {} parameters for edge apps", cfg.arinc429.labels.len(), available.len());
+    let mut problems = 0;
+    let mut apps = 0;
+    for dir in dirs {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            println!("apps: directory {dir} not found");
+            continue;
+        };
+        let mut files: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect();
+        files.sort();
+        for f in files {
+            apps += 1;
+            match std::fs::read(&f).map_err(|e| e.to_string()).and_then(|b| AppPackage::parse(&b)) {
+                Err(e) => {
+                    problems += 1;
+                    println!("FAIL {}: {e}", f.display());
+                }
+                Ok(p) => {
+                    let missing = p.missing_params(&available);
+                    if missing.is_empty() {
+                        println!("ok   {} {} ({}): {} parameters, all provided", p.app.id, p.app.version, p.app.part_number, p.params().len());
+                    } else {
+                        problems += 1;
+                        println!("FAIL {} {} ({}): not provided by this installation: {}", p.app.id, p.app.version, p.app.part_number, missing.join(", "));
+                    }
+                }
+            }
+        }
+    }
+    println!("check: {apps} app package(s), {problems} problem(s)");
+    i32::from(problems > 0)
+}
+
 fn ota_state_name(s: &OtaState) -> String {
     match s {
         OtaState::Verified(m) | OtaState::Installing(m) | OtaState::PendingReboot(m) => {
@@ -139,7 +183,7 @@ fn ota_state_name(s: &OtaState) -> String {
 
 fn main() {
     let mut cfg_path = PathBuf::from("/etc/cfb/cfb.toml");
-    let (mut simulate, mut hard_landing) = (false, false);
+    let (mut simulate, mut hard_landing, mut check) = (false, false, false);
     let mut apps_override: Option<String> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -147,9 +191,10 @@ fn main() {
             "--config" => cfg_path = args.next().map(PathBuf::from).unwrap_or(cfg_path),
             "--simulate" => simulate = true,
             "--hard-landing" => hard_landing = true,
+            "--check" => check = true,
             "--apps" => apps_override = args.next(),
             "-h" | "--help" => {
-                println!("cfbd [--config PATH] [--apps DIR] [--simulate [--hard-landing]]");
+                println!("cfbd [--config PATH] [--apps DIR] [--simulate [--hard-landing] | --check]");
                 return;
             }
             other => {
@@ -159,16 +204,17 @@ fn main() {
         }
     }
 
-    let cfg = match std::fs::read_to_string(&cfg_path)
-        .map_err(|e| e.to_string())
-        .and_then(|s| Config::from_toml(&s).map_err(|e| e.to_string()))
-    {
+    let cfg = match std::fs::read_to_string(&cfg_path).map_err(|e| e.to_string()).and_then(|s| Config::from_toml(&s).map_err(|e| e.to_string())) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("cfbd: cannot load {}: {e}", cfg_path.display());
             std::process::exit(1);
         }
     };
+    if check {
+        let dirs = apps_override.map(|d| vec![d]).unwrap_or_else(|| cfg.edge.app_dirs.clone());
+        std::process::exit(check_installation(&cfg, &dirs));
+    }
     let m = &cfg.modules;
 
     let mut src: Box<dyn Inputs> = if simulate {
@@ -190,11 +236,7 @@ fn main() {
     let mut eng_vib = EngineVibDetector::new(&cfg.imu);
 
     let snapshot = PathBuf::from(&cfg.queue.snapshot_path);
-    let queue = if simulate {
-        StoreForwardQueue::new(cfg.queue.max_bytes)
-    } else {
-        StoreForwardQueue::load_or_new(&snapshot, cfg.queue.max_bytes)
-    };
+    let queue = if simulate { StoreForwardQueue::new(cfg.queue.max_bytes) } else { StoreForwardQueue::load_or_new(&snapshot, cfg.queue.max_bytes) };
     let mut out = Out { queue, seq: 0 };
     let mut det = PhaseDetector::new(cfg.phase);
     let mut lm = LinkManager::new(cfg.links.clone());
@@ -272,12 +314,7 @@ fn main() {
     let mut last_snapshot = Instant::now();
     let mut sent: BTreeMap<LinkKind, (u32, u64)> = BTreeMap::new();
 
-    println!(
-        "cfbd: {} ({}) started, sim={simulate}, modules: {}",
-        cfg.aircraft.registration,
-        cfg.aircraft.aircraft_type,
-        m.expected_ids().join(", ")
-    );
+    println!("cfbd: {} ({}) started, sim={simulate}, modules: {}", cfg.aircraft.registration, cfg.aircraft.aircraft_type, m.expected_ids().join(", "));
     sd_notify("READY=1");
 
     // Per-tick work time (input reading excluded): the real-time budget is
@@ -297,8 +334,12 @@ fn main() {
             input_truncated += 1;
         }
         if input_truncated > truncated_reported && t - last_trunc_report >= 60.0 {
-            out.event(t, MsgType::Health, Priority::Normal,
-                format!("INPUT {} line(s) over the size limit, tails cut (bulk data lost)", input_truncated - truncated_reported));
+            out.event(
+                t,
+                MsgType::Health,
+                Priority::Normal,
+                format!("INPUT {} line(s) over the size limit, tails cut (bulk data lost)", input_truncated - truncated_reported),
+            );
             truncated_reported = input_truncated;
             last_trunc_report = t;
         }
@@ -327,35 +368,20 @@ fn main() {
         let engine_vib = eng_vib.update(imu_sum.as_ref(), t);
 
         // ---- reference selection + cross-check
-        let mut r = reference::select(
-            &cfg.reference,
-            t,
-            arinc.as_ref(),
-            nmea.as_ref().map(|p| p.fix),
-            s.engine_discrete,
-            engine_vib,
-        );
+        let mut r = reference::select(&cfg.reference, t, arinc.as_ref(), nmea.as_ref().map(|p| p.fix), s.engine_discrete, engine_vib);
         if m.baro {
             reference::apply_baro(&mut r, s.baro_hpa);
         }
         if r.pos_src != last_ref.pos_src || r.engine_src != last_ref.engine_src {
-            out.event(t, MsgType::Health, Priority::Normal,
-                format!("REF position={:?} engine={:?}", r.pos_src, r.engine_src));
+            out.event(t, MsgType::Health, Priority::Normal, format!("REF position={:?} engine={:?}", r.pos_src, r.engine_src));
         }
         if r.pos_disagree != last_ref.pos_disagree || r.gs_disagree != last_ref.gs_disagree {
-            out.event(t, MsgType::Health, Priority::Normal,
-                format!("REF cross-check pos_disagree={} gs_disagree={}", r.pos_disagree, r.gs_disagree));
+            out.event(t, MsgType::Health, Priority::Normal, format!("REF cross-check pos_disagree={} gs_disagree={}", r.pos_disagree, r.gs_disagree));
         }
 
         // ---- flight phase
         let pressure_alt_ft = s.baro_hpa.filter(|_| m.baro).map(reference::pressure_altitude_ft);
-        let phase = det.update(PhaseInputs {
-            pressure_alt_ft,
-            t,
-            wow: s.wow,
-            ground_speed_kt: r.gs_kt,
-            engine_running: r.engine_running,
-        });
+        let phase = det.update(PhaseInputs { pressure_alt_ft, t, wow: s.wow, ground_speed_kt: r.gs_kt, engine_running: r.engine_running });
         if phase != last_phase {
             println!("[{t:>6.0}s] phase {last_phase:?} -> {phase:?}");
             last_phase = phase;
@@ -375,9 +401,18 @@ fn main() {
             let dnz = (sum.nz_max - 1.0).max(1.0 - sum.nz_min);
             if phase == FlightPhase::Airborne && dnz > cfg.imu.turbulence_dnz && t - last_turb_t > 60.0 {
                 last_turb_t = t;
-                out.event(t, MsgType::Text, Priority::High, format!(
-                    "TURBULENCE ADVISORY nz {:.2}/{:.2} at {:?} {}ft",
-                    sum.nz_min, sum.nz_max, r.pos.map(|(a, b)| (a as f32, b as f32)), r.alt_ft.unwrap_or(0)));
+                out.event(
+                    t,
+                    MsgType::Text,
+                    Priority::High,
+                    format!(
+                        "TURBULENCE ADVISORY nz {:.2}/{:.2} at {:?} {}ft",
+                        sum.nz_min,
+                        sum.nz_max,
+                        r.pos.map(|(a, b)| (a as f32, b as f32)),
+                        r.alt_ft.unwrap_or(0)
+                    ),
+                );
             }
             // Parked: refresh the at-rest gravity reference.
             if let Some(p) = imu.as_mut() {
@@ -443,11 +478,17 @@ fn main() {
             flown_this_leg = false;
             if m.imu {
                 let hard = landing_nz_max > cfg.imu.hard_landing_nz;
-                out.event(t, MsgType::Text, if hard { Priority::High } else { Priority::Normal }, format!(
-                    "{} touchdown nz_max {:.2}{}",
-                    if hard { "HARD LANDING ADVISORY" } else { "LANDING" },
-                    landing_nz_max,
-                    if hard { " - inspect per AMM" } else { "" }));
+                out.event(
+                    t,
+                    MsgType::Text,
+                    if hard { Priority::High } else { Priority::Normal },
+                    format!(
+                        "{} touchdown nz_max {:.2}{}",
+                        if hard { "HARD LANDING ADVISORY" } else { "LANDING" },
+                        landing_nz_max,
+                        if hard { " - inspect per AMM" } else { "" }
+                    ),
+                );
             }
             // Post-flight: flight data file for ground upload (stand-in for
             // the recorded ARINC/engine data).
@@ -512,12 +553,7 @@ fn main() {
                 let due = !en && t - rf_last_cmd.get(&kind).copied().unwrap_or(f64::NEG_INFINITY) >= c.reassert_s as f64;
                 if changed || due {
                     let argv = if en { &c.on } else { &c.off };
-                    match std::process::Command::new(&argv[0])
-                        .args(&argv[1..])
-                        .stdin(std::process::Stdio::null())
-                        .stdout(std::process::Stdio::null())
-                        .spawn()
-                    {
+                    match std::process::Command::new(&argv[0]).args(&argv[1..]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).spawn() {
                         Ok(ch) => rf_children.push((kind, en, ch)),
                         Err(e) => {
                             faults.insert(Fault::RfCommand);
@@ -533,8 +569,7 @@ fn main() {
             match ch.try_wait() {
                 Ok(Some(st)) if !st.success() => {
                     faults.insert(Fault::RfCommand);
-                    out.event(t, MsgType::Health, Priority::Normal,
-                        format!("RF {kind:?} {} command failed: {st}", if en { "on" } else { "off" }))
+                    out.event(t, MsgType::Health, Priority::Normal, format!("RF {kind:?} {} command failed: {st}", if en { "on" } else { "off" }))
                 }
                 Ok(Some(_)) => {
                     faults.remove(&Fault::RfCommand);
@@ -546,11 +581,7 @@ fn main() {
         rf_children = still;
 
         // ---- position reports
-        let interval = if phase.is_confirmed_ground() {
-            cfg.reporting.position_interval_ground_s
-        } else {
-            cfg.reporting.position_interval_air_s
-        };
+        let interval = if phase.is_confirmed_ground() { cfg.reporting.position_interval_ground_s } else { cfg.reporting.position_interval_air_s };
         if interval > 0 && t - last_pos_t >= interval as f64 {
             if let Some((lat, lon)) = r.pos {
                 let p = PositionReport {
@@ -593,11 +624,8 @@ fn main() {
 
         // ---- link status: from the link drivers when they run here.
         // Links behind a switched-off radio switch count as down.
-        let mut status: Vec<LinkStatus> = if bearers.is_empty() {
-            s.links.values().copied().filter(|l| m.has_link(l.kind)).collect()
-        } else {
-            bearers.iter().map(|b| b.status(t)).collect()
-        };
+        let mut status: Vec<LinkStatus> =
+            if bearers.is_empty() { s.links.values().copied().filter(|l| m.has_link(l.kind)).collect() } else { bearers.iter().map(|b| b.status(t)).collect() };
         for l in status.iter_mut() {
             if switch_off && switch_links.contains(&l.kind) {
                 l.up = false;
@@ -609,7 +637,9 @@ fn main() {
         out.queue.expire(now_u);
         let mut budget: BTreeMap<LinkKind, usize> = bearers.iter().map(|b| (b.kind(), b.tick_budget())).collect();
         while let Some(msg) = out.queue.peek_ready(|p| lm.can_carry(phase, p, &status), now_u, retry_s) {
-            let Some(kind) = lm.select(phase, msg.priority, msg.payload.len(), &status) else { break };
+            let Some(kind) = lm.select(phase, msg.priority, msg.payload.len(), &status) else {
+                break;
+            };
             let (id, len) = (msg.id, msg.payload.len());
             if let Some(b) = bearers.iter_mut().find(|b| b.kind() == kind) {
                 let left = budget.get_mut(&kind).expect("bearer budget");
@@ -662,13 +692,7 @@ fn main() {
             faults.remove(&Fault::QueueFull);
         }
         let radios_allowed = [LinkKind::Wifi, LinkKind::Cellular].iter().any(|k| m.has_link(*k) && permitted(*k));
-        let lights = status::lights(&StatusInputs {
-            phase,
-            radios_allowed,
-            rf_switch_off: switch_off,
-            link_up: status.iter().any(|l| l.up),
-            faults: &faults,
-        });
+        let lights = status::lights(&StatusInputs { phase, radios_allowed, rf_switch_off: switch_off, link_up: status.iter().any(|l| l.up), faults: &faults });
         if last_lights != Some(lights) {
             println!("[{t:>6.0}s] LIGHTS green={:?} amber={:?} red={:?} faults={:?}", lights.green, lights.amber, lights.red, faults);
             last_lights = Some(lights);
@@ -692,22 +716,14 @@ fn main() {
         }
 
         // ---- OTA (CFB-HLR-041..044)
-        let st = update::AircraftState {
-            phase,
-            engine_running: r.engine_running,
-            ground_speed_kt: r.gs_kt,
-            maintenance_mode: s.maintenance,
-            supply_v: s.supply_v,
-        };
+        let st =
+            update::AircraftState { phase, engine_running: r.engine_running, ground_speed_kt: r.gs_kt, maintenance_mode: s.maintenance, supply_v: s.supply_v };
         let gate_open = gate.check_conditions(&st).is_ok();
         if cfg.ota.enabled {
             let dl_link = if phase.is_confirmed_ground() {
                 lm.select(phase, Priority::Bulk, 0, &status)
             } else {
-                status
-                    .iter()
-                    .find(|l| l.up && cfg.ota.inflight_download_links.contains(&l.kind) && lm.tx_permitted(l.kind, phase))
-                    .map(|l| l.kind)
+                status.iter().find(|l| l.up && cfg.ota.inflight_download_links.contains(&l.kind) && lm.tx_permitted(l.kind, phase)).map(|l| l.kind)
             };
             let confirmed = if simulate { s.maintenance } else { confirm_file.exists() };
             if let Some(res) = ota_exec.poll(t) {
@@ -721,8 +737,11 @@ fn main() {
                         .and_then(|b| b.local.parse::<std::net::SocketAddr>().ok())
                         .map(|a| a.ip().to_string());
                     if cmd == OtaCmd::StartDownload {
-                        println!("[{t:>6.0}s] OTA download over {:?}{}", dl_link.unwrap(),
-                            if phase.is_confirmed_ground() { "" } else { " (in flight: download only, install on ground)" });
+                        println!(
+                            "[{t:>6.0}s] OTA download over {:?}{}",
+                            dl_link.unwrap(),
+                            if phase.is_confirmed_ground() { "" } else { " (in flight: download only, install on ground)" }
+                        );
                     }
                     if cmd == OtaCmd::Install && !simulate {
                         let _ = std::fs::remove_file(confirm_file);
@@ -813,8 +832,7 @@ fn main() {
     }
     println!("--- summary ---");
     if let Some(d) = &arinc {
-        println!("ARINC 429: {} words, {} parity errors, {} unknown labels",
-            d.stats.words, d.stats.parity_errors, d.stats.unknown_labels);
+        println!("ARINC 429: {} words, {} parity errors, {} unknown labels", d.stats.words, d.stats.parity_errors, d.stats.unknown_labels);
     }
     if let Some(p) = &nmea {
         println!("GNSS: {} checksum errors", p.checksum_errors);

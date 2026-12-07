@@ -65,10 +65,7 @@ pub fn parse_csv(text: &str, map: &[(&str, &str, f64)]) -> Result<Log, String> {
     let mut lines = text.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'));
     let header = lines.next().ok_or("no header line")?;
     let columns: Vec<String> = header.split(',').map(|c| c.trim().to_string()).collect();
-    let idx: Vec<Option<(&str, f64)>> = columns
-        .iter()
-        .map(|c| map.iter().find(|(n, _, _)| n.eq_ignore_ascii_case(c)).map(|(_, p, k)| (*p, *k)))
-        .collect();
+    let idx: Vec<Option<(&str, f64)>> = columns.iter().map(|c| map.iter().find(|(n, _, _)| n.eq_ignore_ascii_case(c)).map(|(_, p, k)| (*p, *k))).collect();
     let mapped = columns.iter().zip(&idx).filter(|(_, m)| m.is_some()).map(|(c, _)| c.clone()).collect();
     let mut records = Vec::new();
     let mut skipped = 0;

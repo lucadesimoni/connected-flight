@@ -28,7 +28,7 @@ change is checked against them.
 | `cfb-drivers` does I/O but makes no flight decisions | Hardware churn (new modem, new sensor) never touches certified logic |
 | `cfbd` contains no protocol or decision logic | It stays a readable wiring diagram |
 | Safety functions are in **hardware** first, software second | The software can then change under a minor-change process |
-| Every hardware module is optional and declared in `[modules]` | One software for every build (portable, ground, PC-12, PC-24) |
+| Every hardware module is optional and declared in `[modules]` | One software for every build and aircraft type (portable, ground, every type profile in `config/types/`) |
 
 ## 2. Extension points
 
@@ -40,6 +40,8 @@ change is checked against them.
 | A **new output** (display, buzzer) | `cfb_drivers::led::Indicator` or a similar small trait | `cfb-drivers` | status block in `cfbd` |
 | A **new edge rule type** | rule struct + state in `cfb-core::edge::RuleApp` | `cfb-core/src/edge.rs` | package format (`AppPackage`); HLR + tests |
 | A **new message type** | `MsgType` value (4-bit field, 9–15 free) | `cfb-core/src/frame.rs` | ground decoder (`cfb-ground`) |
+| A **new aircraft type** | type profile + edge apps (no code) | `config/types/`, `config/apps/` | `crates/cfb-core/tests/aircraft_types.rs`, `scripts/check.sh` (docs/07 section 7) |
+| A **new hardware platform** | board files (no code) | `os/boards/<board>/`, BSP layer | docs/18 section 3 |
 | A **new hardware module** | ID in `modules.rs` `expected_ids`, config field | `cfb-core/src/modules.rs` | ID EEPROM on the module |
 
 The `LinkDriver` contract is the most important one:
@@ -65,14 +67,18 @@ thread with a channel.
 
 ## 4. Quality gates (every change)
 
-1. `cargo clippy --all-targets -- -D warnings`, `cargo test` and the
-   simulations: CI on every push, must be green before merging to `main`.
+1. `scripts/check.sh`, run unchanged by CI on every push and green before
+   merging to `main`: `cargo fmt --check` (rules in `rustfmt.toml`),
+   `cargo clippy -D warnings`, `cargo test`, `scripts/doccheck.py`
+   (links, file references, doc numbering and index, copyright notices,
+   type-profile coverage), simulations of every example, and
+   `cfbd --check` plus a simulated flight for every aircraft type profile.
 2. Each new behaviour gets an HLR line in `docs/04` and a test named in it.
 3. Hardware-facing code gets a fake (fake sysfs, fake modem, localhost
    sockets) so it is testable without the hardware.
-4. Docs updated in the same commit (config examples parse in tests, so
-   they can't drift).
-5. Locally: `scripts/check.sh` runs the same gates as CI before a commit.
+4. Docs updated in the same commit (config examples and type profiles
+   parse in tests, and the consistency check catches stale references).
+5. Locally: run `scripts/check.sh` before every commit.
 6. Evidence per push (CI job `evidence`, downloadable artifact):
    `scripts/evidence.py` builds the trace matrix from the HLR table in
    docs/04 and the test run (**fails** on a missing or failed test), and

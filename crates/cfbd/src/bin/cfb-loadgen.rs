@@ -185,10 +185,7 @@ status_path = "{d}/status.json"
     w(&apps.join("load-edge.toml.sig"), &key.sign(app.as_bytes()).to_bytes())?;
     w(&dir.join("apps-asci.toml"), asci.as_bytes())?;
     w(&dir.join("apps-asci.toml.sig"), &key.sign(asci.as_bytes()).to_bytes())?;
-    eprintln!(
-        "cfb-loadgen: setup in {d}: {labels} ARINC labels on {channels} channels, {rules} exceedance rules, {} trend rules, signed",
-        (labels / 8).max(1)
-    );
+    eprintln!("cfb-loadgen: setup in {d}: {labels} ARINC labels on {channels} channels, {rules} exceedance rules, {} trend rules, signed", (labels / 8).max(1));
     Ok(())
 }
 
@@ -216,12 +213,8 @@ fn run(args: &[String]) -> Result<(), String> {
     let ground_only = args.iter().any(|a| a == "--ground-only");
     let in_win = |w: Option<(u64, u64)>, t: u64| w.is_some_and(|(s, l)| t >= s && t < s + l);
 
-    let labels: Vec<(u8, u16, String)> = cfg
-        .arinc429
-        .labels
-        .iter()
-        .filter_map(|l| Some((l.channel.unwrap_or(0), u16::from_str_radix(&l.label, 8).ok()?, l.param.clone())))
-        .collect();
+    let labels: Vec<(u8, u16, String)> =
+        cfg.arinc429.labels.iter().filter_map(|l| Some((l.channel.unwrap_or(0), u16::from_str_radix(&l.label, 8).ok()?, l.param.clone()))).collect();
     let hw = cfg.modules.expected_ids().join(",");
     let mut out = BufWriter::with_capacity(1 << 20, std::io::stdout().lock());
     let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
@@ -232,10 +225,7 @@ fn run(args: &[String]) -> Result<(), String> {
         let flooding = in_win(flood, t);
         let storming = in_win(storm, t);
         line.clear();
-        line.push_str(&format!(
-            "t={t} wow={} eng=1 maint=0 v=27.8 rfsw=- pfail=0",
-            if airborne { 0 } else { 1 }
-        ));
+        line.push_str(&format!("t={t} wow={} eng=1 maint=0 v=27.8 rfsw=- pfail=0", if airborne { 0 } else { 1 }));
         if t == 0 {
             line.push_str(&format!(" hw={hw}"));
         }

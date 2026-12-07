@@ -25,10 +25,10 @@
 //! through, not from the dish's own status, so obstructions, handovers and
 //! dish reboots are all handled the same way.
 
+use crate::link::{LinkDriver, Rx};
 use cfb_core::config::BearerConfig;
 use cfb_core::frame::{decode_ack, frame_seq, Frame, MsgType};
 use cfb_core::{LinkKind, LinkStatus};
-use crate::link::{LinkDriver, Rx};
 use std::collections::HashMap;
 use std::io;
 use std::net::{SocketAddr, UdpSocket};
@@ -113,7 +113,7 @@ impl UdpBearer {
     /// Keepalive / probe. Also how a bearer that is down finds out it is back.
     fn keepalive(&mut self, t: f64, seq: u16) {
         let every = match (self.alive(t), self.cfg.keepalive_s) {
-            (true, 0) => return,                 // metered and fine: no idle traffic
+            (true, 0) => return, // metered and fine: no idle traffic
             (true, k) => k as f64,
             (false, 0) => (self.cfg.down_after_s as f64).max(60.0),
             (false, k) => k.max(5) as f64,
@@ -136,7 +136,9 @@ impl UdpBearer {
             if from != self.ground {
                 continue; // only the ground service may talk to us
             }
-            let Ok(f) = Frame::decode(&buf[..n]) else { continue };
+            let Ok(f) = Frame::decode(&buf[..n]) else {
+                continue;
+            };
             self.last_rx = Some(t);
             self.unanswered_since = None;
             self.rx_frames += 1;

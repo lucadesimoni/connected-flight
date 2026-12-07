@@ -29,6 +29,7 @@ pub struct SimInputs {
 }
 
 /// Engine values for the script: (torque %, ITT °C, Ng %, fuel flow kg/h).
+/// The turboprop set; the other engine types are derived from it below.
 fn engine_params(t: u32) -> (f64, f64, f64, f64) {
     match t {
         0..=59 | 1801.. => (0.0, 20.0, 0.0, 0.0),
@@ -38,6 +39,59 @@ fn engine_params(t: u32) -> (f64, f64, f64, f64) {
         1500..=1703 => (35.0, 600.0, 85.0, 150.0),
         _ => (5.0, 550.0, 65.0, 70.0),
     }
+}
+
+/// Simulated value of an engine parameter at time `t`, for any engine type:
+/// turboprop (`torque`, `itt`, `ng`, `np`), turbofan (`n1`, `n2`, `itt`),
+/// piston (`rpm`, `map`, `egt`, `cht`) and common ones (`fuel_flow`,
+/// `oil_pressure`, `oil_temp`). A suffix `_1`, `_2`, ... selects the engine
+/// of a multi-engine aircraft; engine 2 runs slightly different values so
+/// both are visible. Unknown names give `None` (no word generated).
+fn engine_value(param: &str, t: u32) -> Option<f64> {
+    let (name, engine) = match param.rsplit_once('_') {
+        Some((n, i)) if i.len() == 1 && i.as_bytes()[0].is_ascii_digit() => (n, i.as_bytes()[0] - b'0'),
+        _ => (param, 1),
+    };
+    let (tq, itt, ng, ff) = engine_params(t);
+    let running = ng > 0.0;
+    let p = tq / 100.0; // power fraction 0..1
+    let k = if engine >= 2 { 1.0 + 0.005 * f64::from(engine - 1) } else { 1.0 };
+    let on = |v: f64| if running { v } else { 0.0 };
+    let v = match name {
+        "torque" => tq,
+        "itt" => itt,
+        "ng" => ng,
+        "np" => on(if p > 0.9 { 100.0 } else { 95.0 }),
+        "n1" => on(25.0 + 0.72 * ng.max(0.0) * p.sqrt()),
+        "n2" => on(ng * 0.98),
+        "rpm" => on(1000.0 + 1700.0 * p.min(1.0)),
+        "map" => on(15.0 + 14.0 * p),
+        "egt" => {
+            if running {
+                650.0 + 2.0 * (itt - 550.0).max(0.0)
+            } else {
+                20.0
+            }
+        }
+        "cht" => {
+            if running {
+                120.0 + 100.0 * p
+            } else {
+                20.0
+            }
+        }
+        "fuel_flow" => ff,
+        "oil_pressure" => on(60.0 + 40.0 * p),
+        "oil_temp" => {
+            if running {
+                70.0 + 20.0 * p
+            } else {
+                20.0
+            }
+        }
+        _ => return None,
+    };
+    Some(v * k)
 }
 
 impl SimInputs {
@@ -80,7 +134,6 @@ impl Inputs for SimInputs {
         let trk = 31.0;
 
         // ARINC 429, for every configured BNR label the script knows.
-        let (tq, itt, ng, ff) = engine_params(t);
         let mut a429 = Vec::new();
         if !(900..=1000).contains(&t) {
             for l in self.labels.iter().filter(|l| l.format == Format::Bnr) {
@@ -91,14 +144,15 @@ impl Inputs for SimInputs {
                     "track" => trk,
                     "pressure_altitude" => alt,
                     "altitude_rate" => vs,
-                    "torque" => tq,
-                    "itt" => itt,
-                    "ng" => ng,
-                    "fuel_flow" => ff,
                     "oat" => 15.0 - 2.0 * alt / 1000.0,
-                    _ => continue,
+                    other => match engine_value(other, t) {
+                        Some(v) => v,
+                        None => continue,
+                    },
                 };
-                let Ok(num) = u16::from_str_radix(&l.label, 8) else { continue };
+                let Ok(num) = u16::from_str_radix(&l.label, 8) else {
+                    continue;
+                };
                 let w = Word::encode_bnr(num, l.sdi.unwrap_or(0), v, l.range, l.sig_bits, Ssm::Normal);
                 a429.push((l.channel.unwrap_or(0), w.0));
             }
@@ -158,5 +212,26 @@ impl Inputs for SimInputs {
             hw: (t == 0).then(|| self.hw.clone()),
             ..Default::default()
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::engine_value;
+
+    #[test]
+    fn engine_model_covers_turboprop_jet_and_piston_names() {
+        let cruise = 1000;
+        for p in ["torque", "itt", "ng", "np", "n1", "n2", "rpm", "map", "egt", "cht", "fuel_flow", "oil_pressure", "oil_temp"] {
+            assert!(engine_value(p, cruise).is_some_and(|v| v > 0.0), "{p}");
+        }
+        assert_eq!(engine_value("airspeed", cruise), None);
+        // Turboprop values are the scripted ones (README / docs outputs).
+        assert_eq!(engine_value("itt", 605), Some(812.0));
+        // Engine suffix: engine 2 differs slightly, engine 1 equals the base.
+        assert_eq!(engine_value("n1_1", cruise), engine_value("n1", cruise));
+        assert!(engine_value("n1_2", cruise) > engine_value("n1_1", cruise));
+        // Engines off before start: speeds and flows are zero.
+        assert_eq!(engine_value("n2_1", 10), Some(0.0));
     }
 }

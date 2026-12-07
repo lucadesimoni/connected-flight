@@ -43,8 +43,12 @@ impl UdpReceiver {
         let mut seq: u16 = 0;
         let mut buf = [0u8; 2048];
         loop {
-            let Ok((n, from)) = self.sock.recv_from(&mut buf) else { continue };
-            let Ok(f) = Frame::decode(&buf[..n]) else { continue };
+            let Ok((n, from)) = self.sock.recv_from(&mut buf) else {
+                continue;
+            };
+            let Ok(f) = Frame::decode(&buf[..n]) else {
+                continue;
+            };
             // Ack first: the box keeps resending until it gets one.
             let ack = Frame { msg_type: MsgType::Ack, seq, time: 0, payload: encode_ack(&[f.seq]) };
             seq = seq.wrapping_add(1);

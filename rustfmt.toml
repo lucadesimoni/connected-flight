@@ -1,0 +1,6 @@
+# Copyright (c) 2026 Outthinkx by Luca De Simoni. All rights reserved.
+# Proprietary software, not open source. See LICENSE.
+# Formatting rules, enforced by scripts/check.sh (cargo fmt --check).
+# Wide lines match the existing code: decision logic reads as one line.
+max_width = 160
+use_small_heuristics = "Max"

@@ -32,8 +32,7 @@ pub enum Priority {
 }
 
 impl Priority {
-    pub const ALL_DESC: [Priority; 4] =
-        [Priority::Critical, Priority::High, Priority::Normal, Priority::Bulk];
+    pub const ALL_DESC: [Priority; 4] = [Priority::Critical, Priority::High, Priority::Normal, Priority::Bulk];
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,13 +60,7 @@ pub struct StoreForwardQueue {
 
 impl StoreForwardQueue {
     pub fn new(max_bytes: usize) -> Self {
-        Self {
-            lanes: Default::default(),
-            bytes: 0,
-            max_bytes,
-            next_id: 1,
-            evicted: 0,
-        }
+        Self { lanes: Default::default(), bytes: 0, max_bytes, next_id: 1, evicted: 0 }
     }
 
     pub fn len(&self) -> usize {
@@ -95,10 +88,7 @@ impl StoreForwardQueue {
         // CFB-HLR-030: make room by evicting lowest priority, oldest first.
         // A message never evicts one of higher priority. Check first that
         // enough evictable bytes exist, so a refused push evicts nothing.
-        let evictable: usize = self.lanes[..=priority as usize]
-            .iter()
-            .flat_map(|l| l.iter().map(|m| m.payload.len()))
-            .sum();
+        let evictable: usize = self.lanes[..=priority as usize].iter().flat_map(|l| l.iter().map(|m| m.payload.len())).sum();
         if self.bytes - evictable + payload.len() > self.max_bytes {
             return None;
         }
@@ -135,10 +125,7 @@ impl StoreForwardQueue {
     /// Next message to send, highest priority first, among the priorities
     /// `allowed` accepts. The message stays queued until `ack`.
     pub fn peek(&self, allowed: impl Fn(Priority) -> bool) -> Option<&Message> {
-        Priority::ALL_DESC
-            .iter()
-            .filter(|p| allowed(**p))
-            .find_map(|p| self.lanes[*p as usize].front())
+        Priority::ALL_DESC.iter().filter(|p| allowed(**p)).find_map(|p| self.lanes[*p as usize].front())
     }
 
     /// Like `peek`, but skips messages already sent and still waiting for
@@ -147,11 +134,7 @@ impl StoreForwardQueue {
         Priority::ALL_DESC
             .iter()
             .filter(|p| allowed(**p))
-            .find_map(|p| {
-                self.lanes[*p as usize]
-                    .iter()
-                    .find(|m| m.sent_t.is_none_or(|s| now.saturating_sub(s) >= retry_s))
-            })
+            .find_map(|p| self.lanes[*p as usize].iter().find(|m| m.sent_t.is_none_or(|s| now.saturating_sub(s) >= retry_s)))
     }
 
     /// Record that a message was handed to a link.

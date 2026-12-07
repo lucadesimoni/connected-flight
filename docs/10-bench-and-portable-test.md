@@ -71,7 +71,7 @@ Record each result (pass/fail, notes, date, software commit).
 ### 3.1 Portable kit additions (config `config/cfb-portable-pi5.toml`)
 
 Hardware set-up: wire the sensors and LEDs, append
-`os/dt/config.txt.snippet` to `/boot/firmware/config.txt` (the installer
+`os/boards/rpi5/config.txt.snippet` to `/boot/firmware/config.txt` (the installer
 builds the overlay), reboot, check `cat /sys/bus/iio/devices/*/name`.
 In `/etc/cfb/io.env`: `CFB_IMU_IIO=ism330dhcx`, `CFB_BARO_IIO=bmp`,
 `CFB_HW=base,gnss,imu,baro,wifi,cellular_4g`, and the `CFB_GPIO` lines for

@@ -16,7 +16,7 @@
 | E | **Avionics' own data log** (SD card) | 1 Hz flight + engine data | Garmin G1000-family: CSV on the MFD SD card, documented in the pilot's guides | Readable by the operator |
 | F | **Engine data units** | Engine trend, exceedances | e.g. P&WC FAST, PT6E digital engine data | Engine manufacturer |
 
-## 2. Honeywell Primus Apex (PC-12 NG / NGX)
+## 2. Honeywell Primus Apex (e.g. Pilatus PC-12 NG / NGX)
 
 * **Maintenance plug:** the Pilatus data loading guide for Primus Apex
   (PC-12/47E) describes a **maintenance panel with two RJ45 Ethernet
@@ -37,7 +37,7 @@
   monitored parameters, analysed by P&WC. P&WC FAST was extended to the
   PC-12NG (2018).
 
-## 3. Honeywell Primus Epic / Pilatus ACE (PC-24)
+## 3. Honeywell Primus Epic family (e.g. Pilatus ACE on the PC-24)
 
 * ACE is based on Primus Epic. Honeywell offered a wireless data loader for
   Epic cockpits (2015) that downloads maintenance data.
@@ -48,7 +48,22 @@
   automatically downloads flight and maintenance data after every flight
   over cellular or Wi-Fi to Pilatus' CrystalCare servers.
 
-## 4. Others
+## 4. Garmin integrated avionics (G1000 NXi, G3000, G3000 PRIME)
+
+Used across most current CS-23 production types, from piston singles to
+light jets (the Pilatus PC-12 PRO uses G3000 PRIME).
+* **ARINC 429 out:** the integrated avionics units provide configurable
+  ARINC 429 output channels; which labels are sent is part of the
+  aircraft's configuration, documented in the Garmin installation data
+  available to the TC holder and installers. For a CFB installation, the
+  TC holder configures (or confirms) a 429 output with the needed labels.
+* **Data log:** see section 5 (G1000 family CSV). The G3000 / G3000 PRIME
+  log format is not described in public sources: *unconfirmed*.
+* **Wireless:** Garmin's own connectivity (Flight Stream, database
+  concierge, Garmin Pilot integration) is the approved route for
+  database and flight-plan transfer; the CFB does not replace it.
+
+## 5. Others
 
 * **Garmin G1000 / G950 / G1000 NXi** (and similar): CSV data log on the
   MFD's SD card, 1 record per second, file per power cycle. The pilot's
@@ -70,20 +85,21 @@
 * **Engine monitors** on piston aircraft (JPI, EI, Garmin EIS): serial
   outputs, formats documented to installers.
 
-## 5. What this means for the CFB
+## 6. What this means for the CFB
 
 **1. Two very different kinds of port.** Paths A, D and E are
 *receive-only* data. Path B, the maintenance network port, is a
 *two-way network* into the avionics. Plugging the CFB into NIC1/NIC2
 would destroy the "cannot affect the avionics" argument that keeps the CFB
 a minor change with level D software. It would also mean speaking
-Honeywell's maintenance protocol, which needs Honeywell's licence and
-specification.
+the avionics OEM's maintenance protocol, which needs its licence and
+specification (Honeywell, Garmin, Collins alike).
 → **Do not connect to the maintenance network** except through an
-OEM-approved gateway and protocol, on ground only, under a Honeywell
-agreement.
+OEM-approved gateway and protocol, on ground only, under an agreement
+with the avionics OEM.
 
-**2. Use what is already approved.** On the PC-12 and PC-24, Aspen's
+**2. Use what is already approved.** On every type, check what already
+takes data off the aircraft. On the launch types (PC-12, PC-24), Aspen's
 gateway, AeroSync Max, FAST and the QARs already take data off the
 aircraft. The fastest route to market is to **integrate on the ground
 side**. Take the files these systems already deliver (ACMS, FHDB, QAR,
@@ -104,7 +120,7 @@ them, and the TC holder's or OEM's ICD for the rest.
 The bench tool `cfb-a429-survey` only **checks** a label table against a
 real bus. It does not guess meanings.
 
-## 6. Legal notes on decoding without documentation (not legal advice)
+## 7. Legal notes on decoding without documentation (not legal advice)
 
 * **Switzerland:** URG Art. 21 allows decoding a program only to get
   interface information needed for interoperability of an independently
@@ -125,11 +141,11 @@ real bus. It does not guess meanings.
   basis for an approval.
 
 **Conclusion:** get the ICDs and data rights by agreement (TC holder,
-Honeywell, engine OEM, or the operator for FRED dataframes). Reverse
+avionics OEM, engine OEM, or the operator for FRED dataframes). Reverse
 engineering is legally risky in exactly the commercial scenario you are
 planning, and it is useless for certification anyway.
 
-## 7. Competitive landscape (PC-12 / PC-24)
+## 8. Competitive landscape (launch types)
 
 | Product | Owner | What | Status |
 |---|---|---|---|
@@ -147,7 +163,9 @@ planning, and it is useless for certification anyway.
 * *OTA-managed app packages*.
 
 Partnering, for example as the in-flight and edge layer next to the
-existing post-flight systems, is likely easier than replacing them.
+existing post-flight systems, is likely easier than replacing them. Other
+types have comparable systems (engine OEM programmes, QARs, avionics
+connectivity); repeat this survey per type before a campaign.
 
 ## Sources
 

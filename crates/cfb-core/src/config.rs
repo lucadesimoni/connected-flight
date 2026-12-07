@@ -171,13 +171,7 @@ pub struct OtaConfig {
 
 impl Default for OtaConfig {
     fn default() -> Self {
-        Self {
-            enabled: false,
-            base_url: String::new(),
-            download_dir: "/data/updates".into(),
-            inflight_download_links: vec![],
-            retry_s: 300.0,
-        }
+        Self { enabled: false, base_url: String::new(), download_dir: "/data/updates".into(), inflight_download_links: vec![], retry_s: 300.0 }
     }
 }
 
@@ -265,6 +259,25 @@ impl std::fmt::Display for ConfigError {
 }
 
 impl Config {
+    /// Every parameter edge apps can read on this installation: the box's
+    /// own, those of the fitted sensor modules and every ARINC 429 label
+    /// parameter (if the ARINC module is fitted). Used by the compatibility
+    /// check `cfbd --check` (CFB-HLR-086).
+    pub fn edge_params(&self) -> std::collections::BTreeSet<String> {
+        use crate::edge::{BARO_PARAMS, BOX_PARAMS, IMU_PARAMS};
+        let mut p: std::collections::BTreeSet<String> = BOX_PARAMS.iter().map(|s| s.to_string()).collect();
+        if self.modules.imu {
+            p.extend(IMU_PARAMS.iter().map(|s| s.to_string()));
+        }
+        if self.modules.baro {
+            p.extend(BARO_PARAMS.iter().map(|s| s.to_string()));
+        }
+        if self.modules.arinc429.is_some() {
+            p.extend(self.arinc429.labels.iter().map(|l| l.param.clone()));
+        }
+        p
+    }
+
     pub fn from_toml(s: &str) -> Result<Self, ConfigError> {
         let c: Config = toml::from_str(s).map_err(|e| ConfigError(e.to_string()))?;
         c.validate()?;
@@ -371,9 +384,7 @@ impl Config {
             .iter()
             .map(|h| {
                 let h = h.trim();
-                let bytes: Option<Vec<u8>> = (h.len() == 64)
-                    .then(|| (0..64).step_by(2).map(|i| u8::from_str_radix(&h[i..i + 2], 16).ok()).collect())
-                    .flatten();
+                let bytes: Option<Vec<u8>> = (h.len() == 64).then(|| (0..64).step_by(2).map(|i| u8::from_str_radix(&h[i..i + 2], 16).ok()).collect()).flatten();
                 bytes
                     .and_then(|b| <[u8; 32]>::try_from(b).ok())
                     .and_then(|b| ed25519_dalek::VerifyingKey::from_bytes(&b).ok())
@@ -389,11 +400,11 @@ mod tests {
 
     const EXAMPLE: &str = include_str!("../../../config/cfb.toml");
     const MINIMAL: &str = include_str!("../../../config/cfb-minimal.toml");
-    const PC12: &str = include_str!("../../../config/cfb-pc12-example.toml");
+    const TURBOPROP: &str = include_str!("../../../config/cfb-turboprop-example.toml");
 
     #[test]
-    fn pc12_example_parses_with_transport_ota_and_edge() {
-        let c = Config::from_toml(PC12).unwrap();
+    fn turboprop_example_parses_with_transport_ota_and_edge() {
+        let c = Config::from_toml(TURBOPROP).unwrap();
         let tr = c.transport.as_ref().unwrap();
         assert_eq!(tr.bearers.len(), 4);
         assert!(c.ota.enabled && c.ota.inflight_download_links == vec![LinkKind::LeoSat]);
@@ -402,14 +413,14 @@ mod tests {
 
     #[test]
     fn inflight_download_over_cellular_rejected() {
-        let bad = PC12.replace("inflight_download_links = [\"leo_sat\"]", "inflight_download_links = [\"cellular\"]");
-        assert_ne!(bad, PC12);
+        let bad = TURBOPROP.replace("inflight_download_links = [\"leo_sat\"]", "inflight_download_links = [\"cellular\"]");
+        assert_ne!(bad, TURBOPROP);
         assert!(Config::from_toml(&bad).unwrap_err().0.contains("ground-only"));
     }
 
     #[test]
     fn example_app_package_parses() {
-        let p = crate::edge::AppPackage::parse(include_bytes!("../../../config/apps/turboprop-ops.toml")).unwrap();
+        let p = crate::edge::AppPackage::parse(include_bytes!("../../../config/apps/turboprop/turboprop-ops.toml")).unwrap();
         assert_eq!(p.exceedance.len(), 4);
         assert_eq!(p.trend.len(), 1);
     }
@@ -437,7 +448,9 @@ mod tests {
 
     #[test]
     fn sbd_without_iridium_module_rejected() {
-        let bad = PORTABLE.replace("satcom   = [\"iridium\"]", "satcom   = []").replace("[links.iridium]\nenabled             = true", "[links.iridium]\nenabled             = false");
+        let bad = PORTABLE
+            .replace("satcom   = [\"iridium\"]", "satcom   = []")
+            .replace("[links.iridium]\nenabled             = true", "[links.iridium]\nenabled             = false");
         assert!(Config::from_toml(&bad).unwrap_err().0.contains("sbd"));
     }
 
@@ -465,11 +478,7 @@ mod tests {
 
     #[test]
     fn cellular_in_flight_is_rejected() {
-        let bad = EXAMPLE.replacen(
-            "[links.cellular]\nenabled = true\nground_only = true",
-            "[links.cellular]\nenabled = true\nground_only = false",
-            1,
-        );
+        let bad = EXAMPLE.replacen("[links.cellular]\nenabled = true\nground_only = true", "[links.cellular]\nenabled = true\nground_only = false", 1);
         assert_ne!(bad, EXAMPLE, "test must actually modify the config");
         assert!(Config::from_toml(&bad).is_err());
     }

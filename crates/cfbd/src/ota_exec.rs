@@ -29,7 +29,10 @@ struct Download {
 }
 
 enum Job {
-    Proc { child: Child, kind: &'static str },
+    Proc {
+        child: Child,
+        kind: &'static str,
+    },
     Verify(JoinHandle<OtaResult>),
     /// Simulation: result delivered at a given time.
     Sim(OtaResult, f64),
@@ -51,12 +54,7 @@ fn read(dir: &Path, f: &str) -> Result<Vec<u8>, String> {
 pub fn verify_dir(gate: &UpdateGate, dir: &Path) -> OtaResult {
     let r = (|| {
         let m = gate
-            .verify(
-                &read(dir, "asci.toml")?,
-                &read(dir, "asci.toml.sig")?,
-                &read(dir, "manifest.toml")?,
-                &read(dir, "manifest.toml.sig")?,
-            )
+            .verify(&read(dir, "asci.toml")?, &read(dir, "asci.toml.sig")?, &read(dir, "manifest.toml")?, &read(dir, "manifest.toml.sig")?)
             .map_err(|e| format!("{e:?}"))?;
         let f = std::fs::File::open(dir.join("bundle.raucb")).map_err(|e| e.to_string())?;
         UpdateGate::verify_image(&m, std::io::BufReader::new(f)).map_err(|e| format!("{e:?}"))?;
@@ -131,7 +129,9 @@ impl OtaExec {
 
     /// Start curl for the next file of the running download.
     fn start_next_file(&mut self) {
-        let Some(d) = self.download.as_mut() else { return };
+        let Some(d) = self.download.as_mut() else {
+            return;
+        };
         let f = FILES[d.next];
         d.next += 1;
         let url = format!("{}/{f}", self.cfg.base_url.trim_end_matches('/'));
@@ -149,11 +149,7 @@ impl OtaExec {
         match cmd.stdin(Stdio::null()).stdout(Stdio::null()).spawn() {
             Ok(child) => self.job = Some(Job::Proc { child, kind }),
             Err(e) => {
-                let r = if kind == "install" {
-                    OtaResult::InstallFailed(e.to_string())
-                } else {
-                    OtaResult::DownloadFailed(e.to_string())
-                };
+                let r = if kind == "install" { OtaResult::InstallFailed(e.to_string()) } else { OtaResult::DownloadFailed(e.to_string()) };
                 self.job = Some(Job::Sim(r, 0.0));
             }
         }
@@ -168,9 +164,7 @@ impl OtaExec {
                 None
             }
             Job::Verify(h) if h.is_finished() => {
-                let r = h.join().unwrap_or(OtaResult::Verified(Err(
-                    cfb_core::update::UpdateError::BadManifest("verifier crashed".into()),
-                )));
+                let r = h.join().unwrap_or(OtaResult::Verified(Err(cfb_core::update::UpdateError::BadManifest("verifier crashed".into()))));
                 if matches!(r, OtaResult::Verified(Err(_))) {
                     // Bad package: delete it so nothing is resumed from it.
                     for f in FILES {
@@ -240,12 +234,7 @@ mod tests {
             inflight_download_links: vec![],
             retry_s: 1.0,
         };
-        let gate = UpdateGate {
-            trusted_keys: vec![],
-            hw_part_number: "X".into(),
-            installed_version: "0.1.0".into(),
-            min_supply_v: 0.0,
-        };
+        let gate = UpdateGate { trusted_keys: vec![], hw_part_number: "X".into(), installed_version: "0.1.0".into(), min_supply_v: 0.0 };
         let mut ex = OtaExec::new(cfg, false);
         ex.run(&OtaCmd::StartDownload, 0.0, &gate, None);
         let mut result = None;
@@ -294,12 +283,8 @@ mod tests {
         w("manifest.toml", manifest.as_bytes());
         w("manifest.toml.sig", &k.sign(manifest.as_bytes()).to_bytes());
         w("bundle.raucb", &bundle);
-        let gate = UpdateGate {
-            trusted_keys: vec![k.verifying_key()],
-            hw_part_number: "CFB-HW-100".into(),
-            installed_version: "0.1.0".into(),
-            min_supply_v: 12.0,
-        };
+        let gate =
+            UpdateGate { trusted_keys: vec![k.verifying_key()], hw_part_number: "CFB-HW-100".into(), installed_version: "0.1.0".into(), min_supply_v: 12.0 };
         assert!(matches!(verify_dir(&gate, &dir), OtaResult::Verified(Ok(_))));
         w("bundle.raucb", b"evil rauc bundle");
         assert!(matches!(verify_dir(&gate, &dir), OtaResult::Verified(Err(_))));
