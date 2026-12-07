@@ -77,7 +77,7 @@ Index with reading paths per role, conventions and glossary:
 | [07 Aircraft installation](docs/07-aircraft-installation.md) | Aircraft classes, launch types PC-12 NG/NGX, PC-12 PRO, PC-24 with compatibility matrix, data access, antennas, adding a type |
 | [08 Avionics data access](docs/08-avionics-data-access.md) | Honeywell, Garmin and other avionics: data paths, maintenance ports, QARs, legal limits, competitors |
 | [09 Ownership & commercialisation](docs/09-ownership-and-commercialisation.md) | IP protection, employment check, trademarks, business models, company setup |
-| [10 Bench & portable test](docs/10-bench-and-portable-test.md) | Pi 5 + Wi-Fi + 4G + WireGuard setup, tests T1–T24, rules for carrying it as a portable device |
+| [10 Bench & portable test](docs/10-bench-and-portable-test.md) | Pi 5 + Wi-Fi + 4G + WireGuard setup, tests T1–T31, rules for carrying it as a portable device |
 | [11 Hardware components](docs/11-hardware-components.md) | Parts for the portable unit and the integrated (certifiable) unit, power, cost, sequence |
 | [12 Architecture & long-term support](docs/12-architecture-and-extension.md) | Layers, extension points, compatibility rules, quality gates, release/support model |
 | [13 Security & robustness review](docs/13-security-review.md) | Attack surface, findings and fixes, accepted risks, open items |
@@ -102,6 +102,7 @@ crates/cfbd         daemon (1 Hz loop), OTA executor, simulator; bins:
                       cfb-replay      edge apps over existing flight logs, on the ground
                       cfb-a429-survey bench check of an ARINC label table
                       cfb-loadgen     load generator (docs/17)
+                      cfb-module-id   program / read / scan module ID EEPROMs
 crates/cfb-ground   reference ground service: receiver, SQLite store, web view, SBD webhook
 crates/cfb-maint    maintenance page (separate process)
 config/types/       aircraft type profiles: launch types Pilatus PC-12 NG/NGX, PC-12 PRO, PC-24
@@ -201,7 +202,9 @@ cfb-release verify <pubkey-hex> manifest.toml
 | Daemon loop, simulation, systemd/watchdog, queue persistence | Done |
 | Release signing tool | Done |
 | `cfb-io` adapters: GNSS UART, IMU and barometer via IIO, discretes via gpiod | Done; tested with fakes, on hardware per docs/10 |
-| ARINC 429 receiver driver (SPI), Certus AT driver, module ID EEPROMs | **To do** (the `a429=` line interface is defined and load-tested) |
+| ARINC 429 receiver driver (Holt HI-3593, SPI) with start-up self-test | Done; tested against an emulated chip; **on hardware: T29–T30** |
+| Module ID EEPROMs: record format, reader, production tool `cfb-module-id` | Done; tested with fake sysfs; **on hardware: T31** |
+| Iridium Certus | Covered as an IP bearer (terminal on Ethernet, WireGuard tunnel `wg-iri`); no terminal-specific control driver needed |
 | Base board and module PCBs | **To do** |
 | Air-ground transport (UDP per bearer, acks, retry, link health), reference ground service | Done, tested on localhost |
 | Edge app runtime + rule packages (exceedance, trend, summary) | Done, unit-tested |
@@ -213,7 +216,7 @@ cfb-release verify <pubkey-hex> manifest.toml
 | Security/robustness review (6 findings fixed), robustness test suite | Done (docs/13) |
 | Certification evidence in CI (trace matrix, SCI); plan drafts (docs/cert) | Done; plans need the DOA partner |
 | RAUC A/B system image (Yocto Scarthgap, os/yocto) | **Written, not yet built** (needs a build machine) |
-| Ground service for production: user accounts, retention, alerting, file reassembly | **To do** |
+| Ground service for production: user accounts, retention, alerting, file reassembly | Done (PBKDF2 users with viewer/admin roles, retention, exec alerting, SHA-256-verified file reassembly) |
 | Starlink terminal installation approval per type | **To do** (outside the box) |
 | Yocto/Buildroot image, secure boot, dm-verity | **To do** (RAUC + units provided) |
 | Carrier board, enclosure, DO-160G tests | **To do** |

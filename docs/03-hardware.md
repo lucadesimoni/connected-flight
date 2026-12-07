@@ -25,7 +25,8 @@ datasheets against the DO-160 category you choose; derate the CPU clock
 ## Modular architecture
 
 One base unit, plug-in modules on board-to-board connectors inside the same
-enclosure. Every module has an ID EEPROM (I²C, read at boot). The installed
+enclosure. Every module has an ID EEPROM (I²C, read at boot; record format
+in docs/16 section 3, programmed in production with `cfb-module-id`). The installed
 configuration (`[modules]` in `cfb.toml`) says what must be fitted; the
 software checks both and disables anything not present
 (`cfb-core::modules`).

@@ -8,7 +8,7 @@ Requires=wg-quick@wg0.service
 [Service]
 # UDP inside the tunnel; web on localhost (put a TLS reverse proxy such as
 # Caddy or nginx in front to publish it, incl. the SBD webhook URL).
-ExecStart=/usr/local/bin/cfb-ground --listen 10.66.0.1:7400 --db /var/lib/cfb-ground/cfb.db --http 127.0.0.1:8090 --view-token-file /etc/cfb-ground/view.token --webhook-token-file /etc/cfb-ground/webhook.token --log /var/lib/cfb-ground/rx.log
+ExecStart=/usr/local/bin/cfb-ground --listen 10.66.0.1:7400 --db /var/lib/cfb-ground/cfb.db --http 127.0.0.1:8090 --view-token-file /etc/cfb-ground/view.token --webhook-token-file /etc/cfb-ground/webhook.token --files-dir /var/lib/cfb-ground/files --retain-days 730 --log /var/lib/cfb-ground/rx.log
 DynamicUser=yes
 StateDirectory=cfb-ground
 Restart=always

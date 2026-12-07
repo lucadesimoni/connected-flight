@@ -60,6 +60,25 @@ pub struct Config {
     pub sbd: Option<SbdConfig>,
     #[serde(default)]
     pub maintenance: MaintenanceConfig,
+    /// File upload from an outbox directory (ground links only).
+    #[serde(default)]
+    pub files: Option<FilesConfig>,
+}
+
+/// Files placed in `outbox` (flight data, avionics data logs, QAR copies)
+/// are sent to the ground as `FileChunk` frames (`filexfer`), bulk
+/// priority, so only over ground links. A queued file is moved to
+/// `outbox/sent/`; the queue snapshot keeps its chunks across restarts.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FilesConfig {
+    pub outbox: String,
+    /// Larger files are left in the outbox (default 64 MiB).
+    #[serde(default = "default_max_file")]
+    pub max_file_bytes: usize,
+}
+
+fn default_max_file() -> usize {
+    64 * 1024 * 1024
 }
 
 /// Status snapshot for the maintenance page (`cfb-maint`).

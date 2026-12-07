@@ -26,4 +26,5 @@ systemctl enable --now wg-quick@wg0 cfb-ground cfb-ota-http
 echo "Open UDP 51820 in the firewall (only that port needs to be public)."
 echo "Web (localhost): http://127.0.0.1:8090/?token=\$(cat /etc/cfb-ground/view.token)"
 echo "SBD webhook URL for the provider (via your TLS proxy): https://<host>/sbd?token=\$(cat /etc/cfb-ground/webhook.token)"
+echo "User accounts: cfb-ground --add-user NAME admin|viewer >> /etc/cfb-ground/users (password on stdin), then add --users-file /etc/cfb-ground/users to ExecStart"
 echo "Database: /var/lib/cfb-ground/cfb.db   Log: /var/lib/cfb-ground/rx.log   Live: journalctl -fu cfb-ground"

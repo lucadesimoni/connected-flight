@@ -41,7 +41,7 @@ impl UdpReceiver {
     pub fn run(mut self, store: Arc<Mutex<Store>>) {
         let mut announced: HashSet<IpAddr> = HashSet::new();
         let mut seq: u16 = 0;
-        let mut buf = [0u8; 2048];
+        let mut buf = vec![0u8; 65_536]; // any UDP datagram, never truncated
         loop {
             let Ok((n, from)) = self.sock.recv_from(&mut buf) else {
                 continue;

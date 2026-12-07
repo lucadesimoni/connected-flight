@@ -131,7 +131,7 @@ impl UdpBearer {
     /// Drain received datagrams.
     fn receive(&mut self, t: f64) -> Vec<Rx> {
         let mut out = Vec::new();
-        let mut buf = [0u8; 2048];
+        let mut buf = vec![0u8; 65_536]; // any UDP datagram, never truncated
         while let Ok((n, from)) = self.sock.recv_from(&mut buf) {
             if from != self.ground {
                 continue; // only the ground service may talk to us

@@ -5,15 +5,23 @@
 //!
 //! | Route | Auth | |
 //! |---|---|---|
-//! | `GET /` | view token | all boxes: last contact, last position, last health |
-//! | `GET /box?id=…` | view token | map (track) + events of one box |
-//! | `GET /api/boxes`, `/api/track?box=&limit=`, `/api/events?box=&limit=` | view token | JSON |
+//! | `GET /` | viewer | all boxes: last contact, last position, last health |
+//! | `GET /box?id=…` | viewer | map (track), files and events of one box |
+//! | `GET /api/boxes`, `/api/track?box=&limit=`, `/api/events?box=&limit=`, `/api/files?box=` | viewer | JSON |
+//! | `GET /file?box=&id=` | admin | download a received file |
 //! | `POST /sbd?token=…` | webhook token | Iridium service-provider delivery |
 //!
-//! View token: `?token=` or `Authorization: Bearer`; none configured = open
-//! (bind to localhost / tunnel then). The webhook always needs its own
-//! token. Put a TLS reverse proxy in front for anything public.
+//! Who is a viewer or an admin (`auth`):
+//! * user accounts (`--users-file`): HTTP Basic, role from the file;
+//! * the view token (`?token=` or `Authorization: Bearer`): viewer, for
+//!   scripts;
+//! * neither configured: everyone is admin (development only; bind to
+//!   localhost or the tunnel then).
+//!
+//! The webhook always needs its own token. Put a TLS reverse proxy in front
+//! for anything public (Basic auth sends the password with every request).
 
+use crate::auth::{self, Role, User};
 use crate::store::Store;
 use cfb_core::urlenc;
 use serde_json::Value;
@@ -21,15 +29,40 @@ use std::io::Read;
 use std::sync::{Arc, Mutex};
 use tiny_http::{Header, Method, Response, Server};
 
+#[derive(Default)]
 pub struct WebConfig {
     pub view_token: Option<String>,
     pub webhook_token: Option<String>,
+    pub users: Vec<User>,
 }
 
 pub struct Reply {
     pub code: u16,
     pub content_type: &'static str,
     pub body: String,
+    /// Binary body (file download); `body` is ignored when set.
+    pub bin: Option<Vec<u8>>,
+    pub headers: Vec<(&'static str, String)>,
+}
+
+impl Reply {
+    fn new(code: u16, content_type: &'static str, body: String) -> Self {
+        Reply { code, content_type, body, bin: None, headers: Vec::new() }
+    }
+}
+
+/// Role of the caller, or None (not authenticated).
+fn role_of(cfg: &WebConfig, authorization: Option<&str>, query_token: &str) -> Option<Role> {
+    if cfg.view_token.is_none() && cfg.users.is_empty() {
+        return Some(Role::Admin);
+    }
+    if let Some(h) = authorization {
+        if let Some(u) = auth::check_basic(&cfg.users, h) {
+            return Some(u.role);
+        }
+    }
+    let token = authorization.and_then(|h| h.strip_prefix("Bearer ")).unwrap_or(query_token);
+    cfg.view_token.as_deref().is_some_and(|t| token_eq(token, t)).then_some(Role::Viewer)
 }
 
 const MAX_BODY: u64 = 16 * 1024;
@@ -116,9 +149,42 @@ fn urlenc_component(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
-fn box_page(store: &Store, id: &str, q: &str) -> rusqlite::Result<String> {
+/// A received file: from disk (files directory) or from the database.
+fn download(store: &Store, box_id: &str, file_id: i64) -> rusqlite::Result<Reply> {
+    let row = store.files(box_id)?.into_iter().find(|f| f["id"].as_i64() == Some(file_id) && f["status"] == "complete");
+    let Some(f) = row else { return Ok(Reply::new(404, "text/plain", "no such file".into())) };
+    let name = f["name"].as_str().unwrap_or("file").to_string();
+    let data = match f["path"].as_str() {
+        Some(p) => std::fs::read(p).ok(),
+        None => store.file_data(box_id, file_id)?.map(|(_, d)| d),
+    };
+    let Some(data) = data else { return Ok(Reply::new(410, "text/plain", "file content no longer available".into())) };
+    let mut r = Reply::new(200, "application/octet-stream", String::new());
+    r.bin = Some(data);
+    // Names are restricted to [A-Za-z0-9._-] (filexfer), safe in a header.
+    r.headers.push(("Content-Disposition", format!("attachment; filename=\"{name}\"")));
+    Ok(r)
+}
+
+fn box_page(store: &Store, id: &str, q: &str, role: Role) -> rusqlite::Result<String> {
     let track = store.track(id, 5000)?;
     let events = store.events(id, 300)?;
+    let mut files = String::new();
+    for f in store.files(id)? {
+        let name = esc(f["name"].as_str().unwrap_or(""));
+        let fid = f["id"].as_i64().unwrap_or(0);
+        let link = if role == Role::Admin && f["status"] == "complete" {
+            format!("<a href=\"/file?box={}&id={fid}{q}\">{name}</a>", urlenc_component(id))
+        } else {
+            name
+        };
+        files.push_str(&format!(
+            "<tr><td>{}</td><td>{link}</td><td>{}</td><td>{}</td></tr>",
+            fmt_time(f["time"].as_i64().unwrap_or(0)),
+            f["size"],
+            esc(f["status"].as_str().unwrap_or(""))
+        ));
+    }
     let pts: Vec<Value> = track.iter().map(|p| serde_json::json!([p["lat"], p["lon"]])).collect();
     // JSON inside <script>: escape '<' so data can't close the script tag.
     let pts_js = serde_json::to_string(&pts).unwrap_or_else(|_| "[]".into()).replace('<', "\\u003c");
@@ -142,6 +208,7 @@ fn box_page(store: &Store, id: &str, q: &str) -> rusqlite::Result<String> {
 L.tileLayer('https://tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png',{{maxZoom:18,attribution:'&copy; OpenStreetMap contributors'}}).addTo(m);\
 var l=L.polyline(pts,{{color:'#c03'}}).addTo(m);L.circleMarker(pts[pts.length-1],{{radius:6}}).addTo(m);m.fitBounds(l.getBounds(),{{maxZoom:13}});}}\
 else{{document.getElementById('map').textContent=pts.length?'map library not loaded (offline?)':'no positions yet';}}</script>\
+<h2>Files</h2><table><tr><th>Received</th><th>Name</th><th>Bytes</th><th>Status</th></tr>{files}</table>\
 <h2>Events (newest first)</h2><table><tr><th>Time</th><th>Type</th><th>Link</th><th>Content</th></tr>{ev}</table></body></html>",
         id_e = esc(id),
         qs = q.trim_start_matches('&'),
@@ -150,11 +217,11 @@ else{{document.getElementById('map').textContent=pts.length?'map library not loa
 }
 
 /// Request handling without I/O (testable).
-pub fn handle(store: &Store, cfg: &WebConfig, method: &Method, url: &str, bearer: Option<&str>, body: &str) -> Reply {
+pub fn handle(store: &Store, cfg: &WebConfig, method: &Method, url: &str, authorization: Option<&str>, body: &str) -> Reply {
     let (path, query) = url.split_once('?').unwrap_or((url, ""));
     let qf = urlenc::parse_form(query);
-    let html = |code, body| Reply { code, content_type: "text/html; charset=utf-8", body };
-    let json = |v: Value| Reply { code: 200, content_type: "application/json", body: v.to_string() };
+    let html = |code, body| Reply::new(code, "text/html; charset=utf-8", body);
+    let json = |v: Value| Reply::new(200, "application/json", v.to_string());
 
     if (method, path) == (&Method::Post, "/sbd") {
         let ok = cfg.webhook_token.as_deref().is_some_and(|t| token_eq(urlenc::get(&qf, "token"), t));
@@ -163,28 +230,32 @@ pub fn handle(store: &Store, cfg: &WebConfig, method: &Method, url: &str, bearer
         }
         let form = urlenc::parse_form(body);
         return match crate::receive::sbd_webhook(store, &form) {
-            Ok(n) => Reply { code: 200, content_type: "text/plain", body: format!("OK {n}") },
+            Ok(n) => Reply::new(200, "text/plain", format!("OK {n}")),
             // 200 with an error note: a 4xx would make the provider retry
             // a message that will never parse.
-            Err(e) => Reply { code: 200, content_type: "text/plain", body: format!("IGNORED {e}") },
+            Err(e) => Reply::new(200, "text/plain", format!("IGNORED {e}")),
         };
     }
 
-    if let Some(t) = &cfg.view_token {
-        let given = bearer.unwrap_or_else(|| urlenc::get(&qf, "token"));
-        if !token_eq(given, t) {
-            return html(401, "token required".into());
+    let Some(role) = role_of(cfg, authorization, urlenc::get(&qf, "token")) else {
+        let mut r = html(401, "login or token required".into());
+        if !cfg.users.is_empty() {
+            r.headers.push(("WWW-Authenticate", "Basic realm=\"cfb-ground\", charset=\"UTF-8\"".into()));
         }
-    }
-    // Keep the view token on generated links.
+        return r;
+    };
+    // Keep the view token on generated links (token logins only).
     let q = match &cfg.view_token {
-        Some(t) => format!("&token={}", urlenc_component(t)),
-        None => String::new(),
+        Some(t) if token_eq(urlenc::get(&qf, "token"), t) => format!("&token={}", urlenc_component(t)),
+        _ => String::new(),
     };
     let limit = urlenc::get(&qf, "limit").parse::<i64>().unwrap_or(1000).clamp(1, 20_000);
     let r = match (method, path) {
         (Method::Get, "/") => overview(store, &q).map(|b| html(200, b)),
-        (Method::Get, "/box") => box_page(store, urlenc::get(&qf, "id"), &q).map(|b| html(200, b)),
+        (Method::Get, "/box") => box_page(store, urlenc::get(&qf, "id"), &q, role).map(|b| html(200, b)),
+        (Method::Get, "/api/files") => store.files(urlenc::get(&qf, "box")).map(|v| json(Value::Array(v))),
+        (Method::Get, "/file") if role < Role::Admin => Ok(html(403, "admin role required for downloads".into())),
+        (Method::Get, "/file") => download(store, urlenc::get(&qf, "box"), urlenc::get(&qf, "id").parse().unwrap_or(-1)),
         (Method::Get, "/api/boxes") => store.boxes().map(|v| json(Value::Array(v))),
         (Method::Get, "/api/track") => store.track(urlenc::get(&qf, "box"), limit).map(|v| json(Value::Array(v))),
         (Method::Get, "/api/events") => store.events(urlenc::get(&qf, "box"), limit).map(|v| json(Value::Array(v))),
@@ -197,12 +268,24 @@ pub fn serve(server: Server, store: Arc<Mutex<Store>>, cfg: WebConfig) {
     for mut req in server.incoming_requests() {
         let mut body = String::new();
         let _ = req.as_reader().take(MAX_BODY).read_to_string(&mut body);
-        let bearer = req.headers().iter().find(|h| h.field.equiv("Authorization")).and_then(|h| h.value.as_str().strip_prefix("Bearer ")).map(str::to_string);
+        let authz = req.headers().iter().find(|h| h.field.equiv("Authorization")).map(|h| h.value.as_str().to_string());
         let r = {
             let s = store.lock().unwrap();
-            handle(&s, &cfg, req.method(), req.url(), bearer.as_deref(), &body)
+            handle(&s, &cfg, req.method(), req.url(), authz.as_deref(), &body)
         };
-        let resp = Response::from_string(r.body)
+        if r.code == 401 && authz.is_some() {
+            std::thread::sleep(std::time::Duration::from_secs(1)); // slow down guessing
+        }
+        let mut resp = match r.bin {
+            Some(b) => Response::from_data(b),
+            None => Response::from_string(r.body),
+        };
+        for (k, v) in &r.headers {
+            if let Ok(h) = Header::from_bytes(*k, v.as_bytes()) {
+                resp.add_header(h);
+            }
+        }
+        let resp = resp
             .with_status_code(r.code)
             .with_header(Header::from_bytes("Content-Type", r.content_type).unwrap())
             .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap())
@@ -230,7 +313,7 @@ mod tests {
     #[test]
     fn pages_render_and_escape() {
         let s = store();
-        let cfg = WebConfig { view_token: None, webhook_token: None };
+        let cfg = WebConfig::default();
         let r = handle(&s, &cfg, &Method::Get, "/", None, "");
         assert_eq!(r.code, 200);
         assert!(r.body.contains("box-2") && r.body.contains("47.00000, 8.30000"));
@@ -246,22 +329,22 @@ mod tests {
     #[test]
     fn view_token_enforced_and_kept_on_links() {
         let s = store();
-        let cfg = WebConfig { view_token: Some("viewtok1".into()), webhook_token: None };
+        let cfg = WebConfig { view_token: Some("viewtok1".into()), ..Default::default() };
         assert_eq!(handle(&s, &cfg, &Method::Get, "/", None, "").code, 401);
         assert_eq!(handle(&s, &cfg, &Method::Get, "/?token=wrong", None, "").code, 401);
         let r = handle(&s, &cfg, &Method::Get, "/?token=viewtok1", None, "");
         assert_eq!(r.code, 200);
         assert!(r.body.contains("/box?id=box-2&token=viewtok1"));
-        assert_eq!(handle(&s, &cfg, &Method::Get, "/api/boxes", Some("viewtok1"), "").code, 200);
+        assert_eq!(handle(&s, &cfg, &Method::Get, "/api/boxes", Some("Bearer viewtok1"), "").code, 200);
     }
 
     #[test]
     fn webhook_needs_its_own_token() {
         let s = store();
         let body = "imei=300234010753370&data=00";
-        let no_tok = WebConfig { view_token: None, webhook_token: None };
+        let no_tok = WebConfig::default();
         assert_eq!(handle(&s, &no_tok, &Method::Post, "/sbd", None, body).code, 403, "fail closed");
-        let cfg = WebConfig { view_token: None, webhook_token: Some("hooktok1".into()) };
+        let cfg = WebConfig { webhook_token: Some("hooktok1".into()), ..Default::default() };
         assert_eq!(handle(&s, &cfg, &Method::Post, "/sbd?token=bad", None, body).code, 403);
         let r = handle(&s, &cfg, &Method::Post, "/sbd?token=hooktok1", None, body);
         assert_eq!(r.code, 200);
@@ -273,5 +356,52 @@ mod tests {
         assert_eq!(fmt_time(0), "1970-01-01 00:00:00Z");
         assert_eq!(fmt_time(1_794_139_361), "2026-11-08 12:02:41Z");
         assert_eq!(fmt_time(951_782_400), "2000-02-29 00:00:00Z");
+    }
+
+    #[test]
+    fn user_roles_control_downloads() {
+        let s = store();
+        let o = Origin { box_id: "box-2".into(), bearer: "wifi".into(), rx_unix: 1_794_000_100 };
+        for (i, p) in cfb_core::filexfer::split(9, "f.bin", b"DATA", 100).unwrap().into_iter().enumerate() {
+            s.insert(&o, &Frame { msg_type: MsgType::FileChunk, seq: 50 + i as u16, time: 20, payload: p }).unwrap();
+        }
+        // users: admin "ops" / viewer "crew", passwords below (10 000 iterations for speed).
+        let line = |n: &str, r: &str, pw: &str| {
+            let salt = [3u8; 16];
+            let h: String = auth::pbkdf2(pw.as_bytes(), &salt, 10_000).iter().map(|b| format!("{b:02x}")).collect();
+            format!("{n}:{r}:10000:{}:{h}", "03".repeat(16))
+        };
+        let users = auth::parse_users(&format!("{}\n{}", line("ops", "admin", "admin password 1"), line("crew", "viewer", "viewer password 1"))).unwrap();
+        let cfg = WebConfig { users, view_token: Some("viewtok1".into()), ..Default::default() };
+        let basic = |u: &str, p: &str| {
+            // base64 of "user:password" via the decoder's inverse (test helper)
+            const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            let b = format!("{u}:{p}").into_bytes();
+            let mut s = String::from("Basic ");
+            for c in b.chunks(3) {
+                let n = (u32::from(c[0]) << 16) | (u32::from(*c.get(1).unwrap_or(&0)) << 8) | u32::from(*c.get(2).unwrap_or(&0));
+                for i in 0..4 {
+                    s.push(if i <= c.len() { T[(n >> (18 - 6 * i)) as usize & 63] as char } else { '=' });
+                }
+            }
+            s
+        };
+        let r = handle(&s, &cfg, &Method::Get, "/", None, "");
+        assert_eq!(r.code, 401);
+        assert!(r.headers.iter().any(|(k, _)| *k == "WWW-Authenticate"));
+        assert_eq!(handle(&s, &cfg, &Method::Get, "/", Some(&basic("crew", "wrong")), "").code, 401);
+        let viewer = basic("crew", "viewer password 1");
+        let admin = basic("ops", "admin password 1");
+        let page = handle(&s, &cfg, &Method::Get, "/box?id=box-2", Some(&viewer), "");
+        assert!(page.body.contains("f.bin") && !page.body.contains("/file?"), "viewer sees the file, no link");
+        assert_eq!(handle(&s, &cfg, &Method::Get, "/file?box=box-2&id=9", Some(&viewer), "").code, 403);
+        assert_eq!(handle(&s, &cfg, &Method::Get, "/file?box=box-2&id=9", Some("Bearer viewtok1"), "").code, 403, "token = viewer");
+        assert!(handle(&s, &cfg, &Method::Get, "/box?id=box-2", Some(&admin), "").body.contains("/file?box=box-2&id=9"));
+        let d = handle(&s, &cfg, &Method::Get, "/file?box=box-2&id=9", Some(&admin), "");
+        assert_eq!((d.code, d.bin.as_deref()), (200, Some(&b"DATA"[..])));
+        assert!(d.headers.iter().any(|(k, v)| *k == "Content-Disposition" && v.contains("f.bin")));
+        assert_eq!(handle(&s, &cfg, &Method::Get, "/file?box=box-2&id=1", Some(&admin), "").code, 404);
+        let api = handle(&s, &cfg, &Method::Get, "/api/files?box=box-2", Some(&viewer), "");
+        assert!(api.body.contains("\"name\":\"f.bin\""));
     }
 }

@@ -71,6 +71,11 @@ impl StoreForwardQueue {
         self.len() == 0
     }
 
+    /// Configured byte limit.
+    pub fn max_bytes(&self) -> usize {
+        self.max_bytes
+    }
+
     pub fn bytes(&self) -> usize {
         self.bytes
     }

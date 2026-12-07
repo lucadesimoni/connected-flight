@@ -18,14 +18,17 @@
 //! | New bearer (Certus IP, Starlink API, …) | [`link::LinkDriver`] | `cfbd` link set-up |
 //! | New sensor | a reader yielding `cfb-io` line tokens | `cfb-io` |
 //! | New output (LED, display, buzzer) | [`led::Indicator`] | `cfbd` status output |
+//! | New ARINC 429 receiver chip | chip logic over [`a429_hi3593::SpiTransfer`], like [`a429_hi3593::Hi3593`] | `cfb-io` (`a429=` token) |
 
 #![forbid(unsafe_code)]
 
+pub mod a429_hi3593;
 pub mod discretes;
 pub mod iio;
 pub mod led;
 pub mod link;
 pub mod link_sbd;
 pub mod link_udp;
+pub mod module_eeprom;
 pub mod nmea_serial;
 pub mod serial;

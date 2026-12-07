@@ -73,13 +73,16 @@ Label tables per installation from the OEM's avionics ICD → `[[arinc429.labels
 | Position report | 17-byte payload (frame.rs `PositionReport`) | as above |
 | SBD batching | `[len u8][frame]…` ≤ 340 bytes MO / 270 MT (`cfb-core/src/sbd.rs`) | frozen |
 | Ground ack | `Ack` frame listing received sequence numbers | frozen |
-| Ground service API | `/api/boxes`, `/api/track`, `/api/events`; SBD webhook `POST /sbd` (`crates/cfb-ground`) | additive |
+| Ground service API | `/api/boxes`, `/api/track`, `/api/events`, `/api/files`, `/file` (admin role); SBD webhook `POST /sbd` (`crates/cfb-ground`) | additive |
+| File transfer | Files placed in `[files] outbox` (≤ `max_file_bytes`, default 64 MiB) go on ground links only, as chunk frames of ≤ 1200 data bytes (≤ 1380 bytes per frame, one tunnel packet); the ground reassembles, checks SHA-256 and ignores duplicates (`cfb-core/src/filexfer.rs`, CFB-HLR-093) | additive |
 | Status snapshot | `/run/cfb/status.json` (`cfbd/src/status_out.rs`) | fields added, never renamed |
 | Maintenance page | HTTP on the maintenance port; two token-protected actions | – |
 | I/O line protocol (`cfb-io` → `cfbd`) | `crates/cfbd/src/input.rs` header | new tokens only |
 | Installed configuration | `config/*.toml` schema (`cfb-core/src/config.rs`), signed, validated at load | new fields with defaults |
 | Edge app package | TOML rule package, signed, in the ASCI (`cfb-core/src/edge.rs`, docs/06) | fields with defaults |
 | Software update package | RAUC bundle + `manifest.toml` + ASCI, Ed25519 / X.509 (docs/05) | – |
+| ARINC 429 receiver (internal) | Holt HI-3593 on SPI mode 0, ≤ 2 MHz; chip n → channels 2n, 2n+1; configuration read back at start, I/O error → ARINC input off (`cfb-drivers/a429_hi3593.rs`, CFB-HLR-112) | register map per datasheet revision; checked by the start-up read-back |
+| Module ID record (internal) | I²C EEPROM per module: `CFBM`, version 1, ASCII `key=value` lines (`id`, `pn`, `sn`, `rev`, more allowed), CRC-16/CCITT-FALSE, ≤ 128 bytes (`cfb-core/src/module_id.rs`, CFB-HLR-072); programmed with `cfb-module-id` | new keys allowed; incompatible change → version 2 |
 
 ## 4. Installation constraints
 

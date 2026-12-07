@@ -100,6 +100,9 @@ with `sudo cat`); set the maintenance Ethernet address in
 | T26 | Maintenance mode | Button with a wrong token, then the right one | Wrong: "Wrong token" after 1 s, nothing changes. Right: maintenance mode ON within a second; update gate shows the remaining blockers |
 | T27 | Install confirm | With a verified package waiting (T15) and the gate open | "Install confirmed"; OTA goes to Installing |
 | T28 | Not reachable elsewhere | From Wi-Fi / 4G / tunnel addresses | Connection refused (bound to the maintenance address only) |
+| T29 | ARINC receiver start (integrated unit or HI-3593 evaluation board on SPI) | `CFB_A429_SPI=/dev/spidev0.0`; start `cfb-io`; then pull the chip's SPI clock wire | Start: "ARINC 429: 1 receiver chip(s)". Wire pulled at start: "control register reads 0x..; ARINC input off", the box keeps running on its own sensors |
+| T30 | ARINC words end to end | ARINC 429 bus source (test set or the aircraft bench) into RX1; `cfb-a429-survey` with the type profile's label table | Every configured label seen at its rate, 0 parity errors; `cfbd` shows position/altitude source = Aircraft |
+| T31 | Module ID EEPROMs | `cfb-module-id scan`; then `CFB_MODULE_EEPROMS=/sys/bus/i2c/devices` | Every module listed with part and serial number; `hw=` matches the fitted modules; a blank EEPROM is reported, not counted |
 
 ## 4. Known limits of the bench unit
 

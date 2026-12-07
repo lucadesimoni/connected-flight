@@ -29,7 +29,7 @@ so the repository is organised to be handed over.
 | DO – equipment / hardware | COTS argument (AMC 20-152A), qualification evidence | docs/11 §B, docs/14 §4 (same chips from kit to unit), DO-160G test plan and report (to be produced on the production unit) |
 | DO – installation | Installation drawings, electrical load, wiring, antennas, ICA | ICD (docs/16); drawings by the OEM's installation engineering with Outthinkx support |
 | DO – security | Information security assessment input | docs/13, docs/02 §6 |
-| PO – production | Production data: BOM with Approved Vendor List, drawings, assembly and test instructions, acceptance test procedure (ATP), programming and configuration procedure | to be produced with the carrier board (rev B onwards); ATP starts from `cfb-verify-hardware` |
+| PO – production | Production data: BOM with Approved Vendor List, drawings, assembly and test instructions, acceptance test procedure (ATP), programming and configuration procedure | to be produced with the carrier board (rev B onwards); ATP starts from `cfb-verify-hardware`; module ID EEPROMs programmed and verified with `cfb-module-id` (docs/16 section 3) |
 | PO – configuration | Part numbers, software loading, configuration control | SCMP draft, ASCI, signed bundles (docs/05) |
 | Continued airworthiness | ICA, AFMS input, service bulletins, OTA release process | docs/05, docs/10 (procedures), to be produced per type |
 

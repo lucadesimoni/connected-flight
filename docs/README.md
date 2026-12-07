@@ -15,7 +15,7 @@
 | 07 | [Aircraft installation and type profiles](07-aircraft-installation.md) | Aircraft classes, launch types (PC-12 NG/NGX, PC-12 PRO, PC-24) with compatibility matrix, data access, antennas, adding a type | DO, OEM |
 | 08 | [Avionics data access](08-avionics-data-access.md) | Honeywell, Garmin and other avionics: data paths, maintenance ports, legal limits, competitors | DO, business |
 | 09 | [Ownership and commercialisation](09-ownership-and-commercialisation.md) | IP protection, trademarks, business models, company setup | business |
-| 10 | [Bench and portable test](10-bench-and-portable-test.md) | Pi 5 bench setup and test procedures T1–T24 | test |
+| 10 | [Bench and portable test](10-bench-and-portable-test.md) | Pi 5 bench setup and test procedures T1–T31 | test |
 | 11 | [Hardware components](11-hardware-components.md) | Parts for the portable and the integrated unit | PO |
 | 12 | [Architecture and long-term support](12-architecture-and-extension.md) | Layers, extension points, compatibility rules, quality gates | developers |
 | 13 | [Security and robustness review](13-security-review.md) | Attack surface, findings, accepted risks | DO |

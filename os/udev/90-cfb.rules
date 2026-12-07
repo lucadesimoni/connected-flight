@@ -9,3 +9,8 @@ ACTION=="add", SUBSYSTEM=="iio", RUN+="/bin/sh -c 'chgrp cfb /sys%p/in_accel_sam
 # FTDI vendor 0403). Check the product ID with `lsusb` and pin it (and the
 # serial number) if a second FTDI device is ever connected.
 SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", SYMLINK+="iridium", GROUP="dialout", MODE="0660"
+# ARINC 429 receivers (HI-3593 on SPI): read/write for the cfb service user.
+# Module ID EEPROMs (at24): readable by cfb (read-only; programming is a
+# production step with the write-protect line released).
+SUBSYSTEM=="spidev", GROUP="cfb", MODE="0660"
+ACTION=="add", SUBSYSTEM=="i2c", ATTR{name}=="24c0*", RUN+="/bin/sh -c 'chgrp cfb /sys%p/eeprom 2>/dev/null; chmod 0440 /sys%p/eeprom 2>/dev/null; true'"

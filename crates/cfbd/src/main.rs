@@ -60,6 +60,8 @@ fn now_2020() -> u32 {
 struct Out {
     queue: StoreForwardQueue,
     seq: u16,
+    /// Outbox stopped after a file could not be moved (no endless resends).
+    outbox_failed: bool,
 }
 
 impl Out {
@@ -171,6 +173,54 @@ fn check_installation(cfg: &Config, dirs: &[String]) -> i32 {
     i32::from(problems > 0)
 }
 
+/// Queue every regular file in the outbox as file chunks and move it to
+/// `outbox/sent/`. Order: queue, save the queue snapshot, then move, so a
+/// crash can at worst queue a file twice, never lose it. The file id is
+/// derived from name and size, so a re-queued file gets the same id and the
+/// ground discards the duplicate chunks. Files too large, or not fitting
+/// the queue's free space, stay for a later scan.
+fn queue_outbox(fc: &cfb_core::config::FilesConfig, out: &mut Out, t: f64, snapshot: Option<&std::path::Path>) {
+    let Ok(rd) = std::fs::read_dir(&fc.outbox) else { return };
+    let mut files: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+    files.sort();
+    for p in files {
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        if !filexfer::valid_name(&name) {
+            continue; // hidden, temporary or unsafe names are left alone
+        }
+        let Ok(meta) = std::fs::metadata(&p) else { continue };
+        let len = meta.len() as usize;
+        if len > fc.max_file_bytes {
+            continue;
+        }
+        if out.queue.bytes() + len + len / 16 + 4096 > out.queue.max_bytes() {
+            println!("[{t:>6.0}s] outbox: {name} waits, queue full");
+            return;
+        }
+        let Ok(data) = std::fs::read(&p) else { continue };
+        let id = u32::from_be_bytes(filexfer::sha256(format!("{name}/{len}").as_bytes())[..4].try_into().unwrap_or([0; 4]));
+        match filexfer::split(id, &name, &data, filexfer::CHUNK_DATA) {
+            Ok(chunks) => {
+                let n = chunks.len();
+                for c in chunks {
+                    out.send(MsgType::FileChunk, Priority::Bulk, c, t, 0);
+                }
+                if let Some(snap) = snapshot {
+                    let _ = out.queue.save(snap);
+                }
+                let sent = std::path::Path::new(&fc.outbox).join("sent");
+                if std::fs::create_dir_all(&sent).and_then(|_| std::fs::rename(&p, sent.join(&name))).is_err() {
+                    out.event(t, MsgType::Health, Priority::Normal, format!("FILE {name}: cannot move to sent/, outbox off until restart"));
+                    out.outbox_failed = true;
+                    return;
+                }
+                out.event(t, MsgType::Health, Priority::Normal, format!("FILE {name} queued ({len} bytes, {n} chunks)"));
+            }
+            Err(e) => eprintln!("outbox: {name}: {e}"),
+        }
+    }
+}
+
 fn ota_state_name(s: &OtaState) -> String {
     match s {
         OtaState::Verified(m) | OtaState::Installing(m) | OtaState::PendingReboot(m) => {
@@ -237,7 +287,7 @@ fn main() {
 
     let snapshot = PathBuf::from(&cfg.queue.snapshot_path);
     let queue = if simulate { StoreForwardQueue::new(cfg.queue.max_bytes) } else { StoreForwardQueue::load_or_new(&snapshot, cfg.queue.max_bytes) };
-    let mut out = Out { queue, seq: 0 };
+    let mut out = Out { queue, seq: 0, outbox_failed: false };
     let mut det = PhaseDetector::new(cfg.phase);
     let mut lm = LinkManager::new(cfg.links.clone());
     let gate = UpdateGate {
@@ -286,6 +336,7 @@ fn main() {
     let mut last_lights: Option<Lights> = None;
     let mut last_pos_valid_t = 0.0;
     let switch_links: Vec<LinkKind> = cfg.rf_switch.as_ref().map(|s| s.links.clone()).unwrap_or_default();
+    let mut last_outbox_t = f64::NEG_INFINITY;
     let mut last_switch_off: Option<bool> = None;
     let mut pfail_since: Option<f64> = None;
     let mut powered_off = false;
@@ -490,12 +541,20 @@ fn main() {
                     ),
                 );
             }
-            // Post-flight: flight data file for ground upload (stand-in for
-            // the recorded ARINC/engine data).
-            for chunk in 0..8u8 {
-                out.send(MsgType::FileChunk, Priority::Bulk, vec![chunk; 32 * 1024], t, 0);
+            // Post-flight: flight data file for ground upload. Simulation:
+            // a 256 KiB stand-in for the recorded data; live: files come
+            // from the outbox ([files], below).
+            if simulate {
+                let data: Vec<u8> = (0..256 * 1024u32).map(|i| (i % 251) as u8).collect();
+                let name = format!("flight-{:06}.bin", t as u64);
+                if let Ok(chunks) = filexfer::split(t as u32, &name, &data, filexfer::CHUNK_DATA) {
+                    let n = chunks.len();
+                    for c in chunks {
+                        out.send(MsgType::FileChunk, Priority::Bulk, c, t, 0);
+                    }
+                    println!("[{t:>6.0}s] queued flight data file {name} (256 KiB, {n} chunks) for ground upload");
+                }
             }
-            println!("[{t:>6.0}s] queued flight data file (8 x 32 KiB) for ground upload");
         }
 
         // ---- physical radio switch: unknown counts as OFF (fail restrictive)
@@ -581,6 +640,13 @@ fn main() {
         rf_children = still;
 
         // ---- position reports
+        // ---- file outbox: on confirmed ground, every 30 s (CFB-HLR-093)
+        if let Some(fc) = &cfg.files {
+            if !out.outbox_failed && phase.is_confirmed_ground() && t - last_outbox_t >= 30.0 {
+                last_outbox_t = t;
+                queue_outbox(fc, &mut out, t, (!simulate).then_some(snapshot.as_path()));
+            }
+        }
         let interval = if phase.is_confirmed_ground() { cfg.reporting.position_interval_ground_s } else { cfg.reporting.position_interval_air_s };
         if interval > 0 && t - last_pos_t >= interval as f64 {
             if let Some((lat, lon)) = r.pos {
