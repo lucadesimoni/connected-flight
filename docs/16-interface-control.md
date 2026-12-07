@@ -49,7 +49,7 @@
 
 | Pins | Signal | Characteristics |
 |---|---|---|
-| ARINC 429 RX 1–4 (A/B each) | ARINC 429 receive | High-impedance receivers (HI-3593 class), low or high speed per channel; **no transmitter fitted**; counts as one receiver load per bus |
+| ARINC 429 RX 1–4 (A/B each; 5–8 on spare contacts with the HI-35990) | ARINC 429 receive | High-impedance receivers (production HI-35990: no transmitter on the die; docs/19), low or high speed per channel; counts as one receiver load per bus |
 | RS-422 RX 1 (± pair) | Serial receive | Isolated; no TX driver fitted |
 | RS-232 RX 2 | Serial receive | Isolated; no TX line connected |
 | CAN H/L | CAN receive | Isolated; transceiver TXD forced recessive (listen-only) |

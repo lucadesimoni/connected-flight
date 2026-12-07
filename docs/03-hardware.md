@@ -4,7 +4,9 @@
 
 > Concrete parts lists for the **portable unit** and the **integrated
 > (certifiable) unit**, with power budgets, costs and development sequence:
-> see [11 – Hardware components](11-hardware-components.md).
+> see [11 – Hardware components](11-hardware-components.md). The exact,
+> researched build specification of the integrated unit (part numbers,
+> power tree, pin plan, pinouts, BOM) is [19 – Hardware blueprint](19-hardware-blueprint.md).
 
 ## Compute: Raspberry Pi 5 vs Compute Module 5
 
@@ -35,7 +37,7 @@ software checks both and disables anything not present
 |---|---|---|---|
 | **Base** | CM5, power supply + hold-up, opto discretes (WoW, oil press., maint. key, PWR_FAIL), Wi-Fi (CM5 onboard, external antenna), Ethernet maint. port, HW watchdog | always | – |
 | **Reference sensor** | multi-band GNSS receiver (u-blox M10/F9-class) + industrial 6-axis IMU (ISM330DHCX / BMI088-class), shared 1PPS | standard | UART + PPS, SPI |
-| **ARINC 429 RX** | 2 or 4 receive channels (HI-3593-class), no transmitter fitted, 12.5 / 100 kbit/s | option | SPI |
+| **ARINC 429 RX** | up to 8 receive channels (Holt HI-35990: no transmitter on the die; HI-3593 on the bench), 12.5 / 100 kbit/s | option | SPI |
 | **Cellular** | M.2 key-B LTE Cat-4 (4G) **or** 5G NR module, eSIM/SIM, 2× MIMO antennas | standard | USB 3 |
 | **Satcom** | Iridium Certus 100 / SBD transceiver, and/or Ethernet port for an approved LEO terminal | option | UART/USB, Ethernet |
 
@@ -172,7 +174,7 @@ Use a 3 A CB on the non-essential (or avionics) bus.
 | IMU | ST ISM330DHCX or Bosch BMI088 (industrial, ±16 g) | SPI, 100–400 Hz |
 | LTE/5G | Quectel EM-series / RM-series M.2 key B, USB mode | W_DISABLE# wired to interlock |
 | Satcom | Iridium Certus 100 transceiver module, or Iridium 9603 SBD for tracking only | SBD: lowest cost, 340 byte messages |
-| ARINC 429 RX | Holt HI-3593-class receiver(s) | 2 RX channels per IC, SPI |
+| ARINC 429 RX | Holt HI-35990 (production, 8 RX, no TX) / HI-3593 (bench, 2 RX + unused TX) | SPI; see docs/19 §2 |
 | Isolated UART RX | ISO7721 + RS-232 receiver | RX only |
 | CAN | MCP2518FD + isolated transceiver | listen-only mode + TXD tied |
 | DC/DC | 9–36 V in, 5 V 5 A out, automotive/aero grade | DO-160 Sec. 16 |

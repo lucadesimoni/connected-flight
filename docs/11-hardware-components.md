@@ -86,6 +86,10 @@ barometer as a phase cue (today it is an altitude source).
 
 ## B. Integrated unit (installed, certification target)
 
+> **Exact build specification:** [docs/19](19-hardware-blueprint.md)
+> (researched part numbers, power tree, CM5 pin plan, connector pinouts,
+> BOM, qualification path). Where this section differs, docs/19 applies.
+
 ### B.1 Architecture
 
 A base board with modules, as in `docs/03`: base (compute, power,
@@ -104,13 +108,13 @@ discretes, Wi-Fi) + reference sensor (GNSS + IMU) + ARINC 429 RX + cellular
 | Watchdog | External windowed watchdog (**TI TPS3431**) | Independent of the SoC |
 | Discrete inputs (WoW, oil pressure, maintenance key, …) | Optocouplers (e.g. **Vishay VO617A** or Broadcom ACPL series), configurable for 28 V/open and ground/open | Galvanic isolation; can't load or drive aircraft lines |
 | **Hardware RF interlock** | Logic AND (**74LVC1G08**): `WoW_ground AND cell_enable` → modem **W_DISABLE#** and **FULL_CARD_POWER_OFF#** | Cellular off in flight **without relying on software**. This is the core of the safety argument |
-| ARINC 429 receiver | **Holt HI-3593** (2 RX channels per IC; the transmitter's external line driver is **not fitted**) behind a digital isolator (ADI ADuM family) + isolated DC/DC | Receive-only by construction; high-impedance; bus-load check per installation |
+| ARINC 429 receiver | **Holt HI-35990** (8 RX channels, **no transmitter on the die**) behind a digital isolator (ADI ADuM family) + isolated DC/DC; HI-3593 (2 RX + on-chip TX, TX pins unrouted) for the bench | Receive-only by construction; high-impedance; bus-load check per installation |
 | RS-232/422 receive | Isolated receivers (TI ISO1410 for 422; RS-232 receiver + digital isolator); **TX not wired** | Engine monitors, legacy data outputs |
 | CAN | **Microchip MCP2518FD** + isolated transceiver **TI ISO1042**, TXD forced recessive | Listen-only |
 | GNSS | **u-blox NEO-F10N** (L1/L5 dual-band) or **ZED-F9P** | Multi-band, better integrity; 1PPS to the CM5 for time |
 | GNSS antenna | Aviation GNSS antenna to **TSO-C190**/**C144**, top fuselage | Approved antenna avoids a separate antenna qualification |
 | IMU | **ST ISM330DHCX** or **Murata SCH16T** (higher stability), hard-mounted on the base board | Axes on the label; mounting per installation drawing |
-| Cellular | **Quectel EG25-G** (4G) or **RM520N-GL** (5G), M.2 key-B, USB mode | W_DISABLE# wired to the interlock; RED/CE + carrier approvals |
+| Cellular | **Quectel EG25-G** LGA soldered (4G; the EG25-G has no M.2 version) or **RM520N-GL** M.2 key-B (5G), USB mode | W_DISABLE# wired to the interlock; RED/CE + carrier approvals |
 | Cellular antenna | Aircraft-rated LTE/5G blade antenna (several aviation antenna makers offer them) | Belly or composite fairing; intermodulation check with VHF/GNSS |
 | Wi-Fi | CM5 onboard + external antenna, or an M.2 Wi-Fi 6 module | Ground use; cabin AP optional (PED-tolerance testing) |
 | Satcom (option) | **Iridium Certus 9770** transceiver (Certus 100, IP) or **Iridium 9603** (SBD only) + aviation Iridium antenna | Global backup, works at all latitudes |

@@ -86,6 +86,7 @@ Index with reading paths per role, conventions and glossary:
 | [16 Interface control (ICD)](docs/16-interface-control.md) | Electrical, RF, data and software interfaces of the integrated unit |
 | [17 Load test](docs/17-load-test.md) | Bus, edge and burst load test: method, results, findings, rerun on the target |
 | [18 Portability](docs/18-portability.md) | Hardware platforms and aircraft types: what is portable, how to port a board or add a type |
+| [19 Hardware blueprint](docs/19-hardware-blueprint.md) | Integrated unit build specification: researched part numbers, power tree, CM5 pin plan, connector pinouts, BOM, qualification path |
 | [cert/](docs/cert/README.md) | Drafts: FHA, PSAC, SDP, SVP, SCMP, SQAP (inputs for the OEM's DO) |
 
 ## Repository layout

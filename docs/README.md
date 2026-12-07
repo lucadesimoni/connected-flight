@@ -24,6 +24,7 @@
 | 16 | [Interface control (ICD)](16-interface-control.md) | Electrical, RF, data and software interfaces | DO, PO |
 | 17 | [Load test](17-load-test.md) | Bus, edge and burst load test: method, results, rerun | DO, test |
 | 18 | [Portability](18-portability.md) | Hardware platforms and aircraft types: what is portable, how to port | developers, OEM |
+| 19 | [Hardware blueprint](19-hardware-blueprint.md) | Exact build specification of the integrated unit: parts, power tree, pin plan, pinouts, BOM, qualification | hardware, OEM, procurement |
 | – | [Certification plans (drafts)](cert/README.md) | FHA, PSAC, SDP, SVP, SCMP, SQAP | DO |
 
 ## Reading paths
