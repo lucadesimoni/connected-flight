@@ -33,7 +33,7 @@ pub enum ArincSpeed {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ArincModule {
-    /// Receive channels fitted (2 or 4).
+    /// Receive channels fitted (2 or 4 with HI-3593 chips, up to 8 with one HI-35990).
     pub channels: u8,
     pub speed: ArincSpeed,
 }
@@ -76,8 +76,8 @@ impl Modules {
 
     pub fn validate(&self) -> Result<(), String> {
         if let Some(a) = &self.arinc429 {
-            if !(a.channels == 2 || a.channels == 4) {
-                return Err("arinc429.channels must be 2 or 4".into());
+            if !matches!(a.channels, 2 | 4 | 8) {
+                return Err("arinc429.channels must be 2, 4 or 8 (8: HI-35990)".into());
             }
         }
         for s in &self.satcom {

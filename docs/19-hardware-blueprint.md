@@ -26,7 +26,7 @@ been built or measured yet; values are design values.
 
 | ID | Requirement | Satisfied by |
 |---|---|---|
-| HW-01 | No electrical path by which the unit can drive any avionics bus or discrete | Receive-only parts (HI-35990 has **no transmitter on the die**, CAN TXD tied recessive, no RS-232/422 driver fitted), galvanic isolation on every aircraft signal |
+| HW-01 | No electrical path by which the unit can drive any avionics bus or discrete | Receive-only parts (HI-35990 has **no transmit output**: no TX pins, its internal test register feeds only the receivers in loopback ✔, CAN TXD tied recessive, no RS-232/422 driver fitted), galvanic isolation on every aircraft signal |
 | HW-02 | Cellular transmitter off in flight independent of software | 74LVC1G08 AND of `WoW_ground` and `cell_enable` driving the modem's `W_DISABLE#` and `FULL_CARD_POWER_OFF#` |
 | HW-03 | 28 V and 14 V DC aircraft systems, DO-160G Sec. 16 (normal, abnormal, surges, dropouts) and Sec. 17 (spikes) | Section 4 power tree |
 | HW-04 | Clean shutdown and final queue snapshot on power loss, no lithium cells | 4-cell supercapacitor bank with LTC3350, `PWR_FAIL#` to the CM5 |
@@ -40,7 +40,7 @@ been built or measured yet; values are design values.
 
 | Earlier statement | Finding | Change |
 |---|---|---|
-| ARINC receiver "HI-3593-class, external line driver not fitted" (docs/03, docs/11, docs/16) | The HI-3593 has **two receivers and one transmitter with on-chip line driver and ±5 V converter** ✔. "Receive only" would then rest on not routing the TX pins. | Production uses the **HI-35990**: eight receive channels, **no transmit channel** on the die ✔, lightning-protected family. The HI-3593 stays for the bench (Holt ADK-3593 evaluation board) and the existing driver. A HI-3599x driver backend is an open software item (section 13). |
+| ARINC receiver "HI-3593-class, external line driver not fitted" (docs/03, docs/11, docs/16) | The HI-3593 has **two receivers and one transmitter with on-chip line driver and ±5 V converter** ✔. "Receive only" would then rest on not routing the TX pins. | Production uses the **HI-35990**: eight receive channels, **no digital transmitter output** (ordering table "N", TX1/TX0 pins absent) ✔. The HI-3593 stays for the bench (Holt ADK-3593 evaluation board). Both have drivers (`a429_hi3593`, `a429_hi35990`). |
 | "Quectel EG25-G … M.2 key-B" (docs/03, docs/11 §B) | EG25-G exists as **LGA** and **Mini PCIe**, not M.2 ✔ | 4G build: **EG25-G LGA soldered** on the cellular module (better under vibration than any socket). 5G build: **RM520N-GL**, M.2 key-B ✔, screwed and staked. |
 | CM5 "check the temperature grade" | Standard CM5 is rated **−20 °C to +85 °C** ✔; no −40 °C CM5 variant was published at the time of writing (one exists for the CM4) ✔ | Cold-start inhibit and pre-heat (section 9.3); revisit if an extended-temperature CM5 appears. |
 | Barometer as altitude source | All three launch types are **pressurised**: an internal barometer measures **cabin** altitude | Barometer optional; on pressurised types it is recorded as cabin altitude only, never as aircraft altitude. Aircraft altitude comes from the ADC/ADAHRS over ARINC 429 or from GNSS. |
@@ -177,14 +177,16 @@ the lid matches `[imu] axes` (docs/07).
 
 | Ref | Part | Data | Status |
 |---|---|---|---|
-| U20 | Holt **HI-35990** octal ARINC 429 receiver, SPI | 8 independent receivers, 4 × 32 FIFO per channel, **no digital transmit channel** ✔; label recognition 16 labels per receiver ✔; lightning protection per Holt AN-303 ◐; package (SOIC-24 option) and `-40` ordering suffix ◐ | ✔ / ◐ |
+| U20 | Holt **HI-35990PSTF-40**: octal ARINC 429 receiver, SPI, 24-pin wide SOIC, −55…+125 °C, `-40` inputs with external 40 kΩ series resistors (for lightning protection circuitry); industrial alternative HI-35990PSIF-40 (−40…+85 °C) | 8 receivers, **4-word FIFO per channel**, 16-label filter per channel, no digital transmitter ✔; 3.3 V or 5 V; SPI mode 0, SCK period ≥ 130 ns; ±30 V common mode ✔ (Holt DS35980 Rev. New, 08/2022); lightning levels per Holt AN-300 ◐ | ✔ |
 | | Bench alternative: Holt HI-3593 (2 RX + 1 TX, 3.3 V, on-chip ±5 V, 1 MHz ACLK ±1 %) ✔ on the ADK-3593 board | Existing driver `cfb-drivers::a429_hi3593` | ✔ |
-| X20 | 1.000 MHz ±50 ppm oscillator (ACLK) | ARINC timing reference | ◐ |
+| X20 | 1.000 MHz oscillator, ±50 ppm (ACLK; datasheet: 1 MHz ±0.1 %, 60/40 duty) ✔ | ARINC timing reference | ◐ part |
 | U21 | ADI **ADuM141E** (or ADuM3151) digital isolator for SPI + isolated DC/DC (ADI ADuM5020) | Galvanic isolation of the ARINC side (HW-01) | ◐ |
 | U22 | Microchip **MCP2518FD** CAN FD controller (SPI) | Listen-only operating mode configured by the driver | ◐ |
 | U23 | TI **ISO1042-Q1** isolated CAN FD transceiver, SOIC-8 (DWV) | ±70 V bus fault protection, ±30 V common mode, −40…+125 °C ✔; **TXD strapped recessive** on the isolated side | ✔ |
 | U24 | TI **ISO1410** isolated RS-422/485 transceiver, driver enable **tied off**, DE pin to GND | Receive only | ◐ |
 | U25 | 24AA02E48 | Module ID | ✔ |
+
+The 4-word FIFO is the design constraint: `cfb-io` polls every 2 ms and loads each channel's configured labels (≤ 16) into the chip, so only wanted words are stored (a channel with more labels accepts all; full-FIFO events are counted and reported).
 
 Channel allocation: ARINC 429 RX 1–8 on J2 (docs/16 lists RX 1–4; the
 four additional channels are spare pins on the 15-35 insert). Each input
@@ -330,7 +332,7 @@ Prices are planning estimates (EUR, December 2026), not quotes.
 | 14 | GNSS | u-blox NEO-F10N | 1 | 25 |
 | 15 | IMU | ST ISM330DHCXTR | 1 | 8 |
 | 16 | Barometer (optional) | Bosch BMP390 | 0–1 | 4 |
-| 17 | ARINC 429 octal receiver | Holt HI-35990 (-40 grade) ◐ | 1 | 60 |
+| 17 | ARINC 429 octal receiver | Holt HI-35990PSTF-40 ✔ | 1 | 60 |
 | 18 | Digital isolator + isolated DC/DC | ADuM141E ◐ + ADuM5020 ◐ | 1 + 1 | 12 |
 | 19 | CAN FD controller + isolated transceiver | MCP2518FD-H/SL ◐ + ISO1042BQDWVRQ1 ◐ | 1 + 1 | 9 |
 | 20 | Isolated RS-422 receiver | ISO1410DWR ◐ | 1 | 6 |
@@ -385,7 +387,7 @@ eight HI-35990 channels give margin for all three types with one module.
 
 | # | Item | Type |
 |---|---|---|
-| 1 | Driver backend for the HI-3599x register set (HI-35990), same `SpiTransfer` trait and start-up read-back as the HI-3593 driver | software |
+| 1 | ~~Driver for the HI-35990~~ **done**: `cfb-drivers::a429_hi35990` from Holt DS35980, loopback self-test at start, label filter loaded from the configuration, CFB-HLR-135 | software |
 | 2 | ~~Drive `cell_enable` (GPIO23) from `cfbd` link state~~ **done**: `[outputs] cell_enable`, `cfb-drivers::hw_out`, CFB-HLR-133 | software |
 | 3 | ~~External watchdog kick (GPIO20) from `cfbd`'s main loop~~ **done**: `[outputs] watchdog_kick`, CFB-HLR-134 | software |
 | 4 | Read LTC3350 capacitor health (I²C) and report it as a maintenance item | software |

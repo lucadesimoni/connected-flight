@@ -108,7 +108,7 @@ discretes, Wi-Fi) + reference sensor (GNSS + IMU) + ARINC 429 RX + cellular
 | Watchdog | External watchdog (**TI TPS3431**, kicked by cfbd; TPS3430 for a window watchdog) | Independent of the SoC |
 | Discrete inputs (WoW, oil pressure, maintenance key, …) | Optocouplers (e.g. **Vishay VO617A** or Broadcom ACPL series), configurable for 28 V/open and ground/open | Galvanic isolation; can't load or drive aircraft lines |
 | **Hardware RF interlock** | Logic AND (**74LVC1G08**): `WoW_ground AND cell_enable` → modem **W_DISABLE#** and **FULL_CARD_POWER_OFF#** | Cellular off in flight **without relying on software**. This is the core of the safety argument |
-| ARINC 429 receiver | **Holt HI-35990** (8 RX channels, **no transmitter on the die**) behind a digital isolator (ADI ADuM family) + isolated DC/DC; HI-3593 (2 RX + on-chip TX, TX pins unrouted) for the bench | Receive-only by construction; high-impedance; bus-load check per installation |
+| ARINC 429 receiver | **Holt HI-35990** (8 RX channels, **no transmitter output**) behind a digital isolator (ADI ADuM family) + isolated DC/DC; HI-3593 (2 RX + on-chip TX, TX pins unrouted) for the bench | Receive-only by construction; high-impedance; bus-load check per installation |
 | RS-232/422 receive | Isolated receivers (TI ISO1410 for 422; RS-232 receiver + digital isolator); **TX not wired** | Engine monitors, legacy data outputs |
 | CAN | **Microchip MCP2518FD** + isolated transceiver **TI ISO1042**, TXD forced recessive | Listen-only |
 | GNSS | **u-blox NEO-F10N** (L1/L5 dual-band) or **ZED-F9P** | Multi-band, better integrity; 1PPS to the CM5 for time |

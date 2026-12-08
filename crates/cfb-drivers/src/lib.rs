@@ -23,6 +23,7 @@
 #![forbid(unsafe_code)]
 
 pub mod a429_hi3593;
+pub mod a429_hi35990;
 pub mod discretes;
 pub mod hw_out;
 pub mod iio;

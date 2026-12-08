@@ -37,7 +37,7 @@ software checks both and disables anything not present
 |---|---|---|---|
 | **Base** | CM5, power supply + hold-up, opto discretes (WoW, oil press., maint. key, PWR_FAIL), Wi-Fi (CM5 onboard, external antenna), Ethernet maint. port, HW watchdog | always | – |
 | **Reference sensor** | multi-band GNSS receiver (u-blox M10/F9-class) + industrial 6-axis IMU (ISM330DHCX / BMI088-class), shared 1PPS | standard | UART + PPS, SPI |
-| **ARINC 429 RX** | up to 8 receive channels (Holt HI-35990: no transmitter on the die; HI-3593 on the bench), 12.5 / 100 kbit/s | option | SPI |
+| **ARINC 429 RX** | up to 8 receive channels (Holt HI-35990: no transmitter output; HI-3593 on the bench), 12.5 / 100 kbit/s | option | SPI |
 | **Cellular** | M.2 key-B LTE Cat-4 (4G) **or** 5G NR module, eSIM/SIM, 2× MIMO antennas | standard | USB 3 |
 | **Satcom** | Iridium Certus 100 / SBD transceiver, and/or Ethernet port for an approved LEO terminal | option | UART/USB, Ethernet |
 

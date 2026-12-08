@@ -16,20 +16,25 @@
 //! * barometer via Linux IIO (`iio::IioPressure`), sent as `baro=<hPa>`;
 //! * discretes `wow eng maint v rfsw pfail` from a file and/or GPIO
 //!   commands (`discretes`);
-//! * ARINC 429 from Holt HI-3593 receivers over SPI (`a429_hi3593`),
-//!   `--a429-spi /dev/spidev0.0[,/dev/spidev0.1]`: chip n gives channels
-//!   2n and 2n+1; sent as `a429=ch:hex,...` (last token);
+//! * ARINC 429 over SPI, sent as `a429=ch:hex,...` (last token):
+//!   `--a429-chip hi3593` (bench, default): `--a429-spi DEV[,DEV]`, chip n
+//!   gives channels 2n and 2n+1 (`a429_hi3593`);
+//!   `--a429-chip hi35990` (integrated unit): one octal receiver, channels
+//!   0..`[modules.arinc429] channels`, label filter in the chip from the
+//!   `[[arinc429.labels]]` of `--config` (`a429_hi35990`);
 //! * module IDs from the ID EEPROMs (`module_eeprom`), `--module-eeproms
 //!   [DIR]`: replaces `--hw` with what is actually fitted.
 //!
 //! Settings also from the environment, for systemd:
 //! `CFB_GPIO="wow=gpioget -c gpiochip0 17;rfsw=…"`, `CFB_INVERT="rfsw"`,
 //! `CFB_IMU_IIO`, `CFB_BARO_IIO`, `CFB_A429_SPI`, `CFB_A429_SPEED`,
+//! `CFB_A429_CHIP`, `CFB_CONFIG`,
 //! `CFB_MODULE_EEPROMS`.
 //!
 //! Links are not reported here: cfbd's link drivers measure them.
 
 use cfb_drivers::a429_hi3593::{Hi3593, Speed, SpidevBus};
+use cfb_drivers::a429_hi35990::{self, ChannelSetup, Hi35990};
 use cfb_drivers::{discretes, iio, module_eeprom, nmea_serial};
 use std::io::Write;
 use std::path::Path;
@@ -51,6 +56,8 @@ fn main() {
     let mut a429_speed = env("CFB_A429_SPEED").unwrap_or_else(|| "high".into());
     let mut a429_aclk: Option<u8> = None;
     let mut a429_poll_ms: u64 = 5;
+    let mut a429_chip = env("CFB_A429_CHIP").unwrap_or_else(|| "hi3593".into());
+    let mut config = env("CFB_CONFIG").unwrap_or_else(|| "/etc/cfb/cfb.toml".into());
     let mut eeproms = env("CFB_MODULE_EEPROMS");
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -67,13 +74,15 @@ fn main() {
             "--a429-spi" => a429_spi = args.next(),
             "--a429-speed" => a429_speed = args.next().unwrap_or(a429_speed),
             "--a429-aclk-div" => a429_aclk = args.next().and_then(|s| s.parse().ok()),
+            "--a429-chip" => a429_chip = args.next().unwrap_or(a429_chip),
+            "--config" => config = args.next().unwrap_or(config),
             "--a429-poll-ms" => a429_poll_ms = args.next().and_then(|s| s.parse().ok()).unwrap_or(a429_poll_ms),
             "--module-eeproms" => eeproms = Some(args.next().unwrap_or_else(|| module_eeprom::SYSFS_I2C.into())),
             _ => {
                 eprintln!(
                     "usage: cfb-io [--gnss DEV] [--discretes FILE] [--hw IDS | --module-eeproms DIR] [--gpio KEY=CMD;...] [--invert KEY]... \
                      [--imu-iio NAME] [--imu-rate HZ] [--baro-iio NAME] [--iio-root DIR] \
-                     [--a429-spi DEV[,DEV]] [--a429-speed high|low] [--a429-aclk-div N] [--a429-poll-ms MS]"
+                     [--a429-chip hi3593|hi35990] [--config FILE] [--a429-spi DEV[,DEV]] [--a429-speed high|low] [--a429-aclk-div N] [--a429-poll-ms MS]"
                 );
                 std::process::exit(2);
             }
@@ -100,7 +109,17 @@ fn main() {
     let a429 = Arc::new(Mutex::new(Vec::new()));
     if let Some(devs) = &a429_spi {
         match a429_speed.parse::<Speed>() {
-            Ok(speed) => spawn_a429(devs.split(',').map(String::from).collect(), speed, a429_aclk, a429_poll_ms, a429.clone()),
+            Ok(speed) => {
+                let devs: Vec<String> = devs.split(',').map(String::from).collect();
+                match a429_chip.as_str() {
+                    "hi3593" => spawn_a429(A429Kind::Hi3593 { aclk: a429_aclk }, devs, speed, a429_poll_ms, a429.clone()),
+                    "hi35990" => {
+                        let setup = Box::new(hi35990_setup(&config, speed));
+                        spawn_a429(A429Kind::Hi35990 { setup }, devs, speed, a429_poll_ms.min(2), a429.clone())
+                    }
+                    o => eprintln!("cfb-io: --a429-chip {o}: use hi3593 or hi35990"),
+                }
+            }
             Err(e) => eprintln!("cfb-io: {e}"),
         }
     }
@@ -174,26 +193,89 @@ fn main() {
 /// high-speed buses (~11 100 words/s), below the cfbd line limit.
 const MAX_A429_PER_LINE: usize = 16_000;
 
-/// Reader thread: initialise every HI-3593, then poll the FIFOs. Any
-/// failure stops ARINC input (no `a429=` token): cfbd then sees the
-/// aircraft data as lost and falls back to the own sensors.
-fn spawn_a429(devs: Vec<String>, speed: Speed, aclk: Option<u8>, poll_ms: u64, out: Arc<Mutex<Vec<(u8, u32)>>>) {
+/// Channel set-up of the octal receiver from the installed configuration:
+/// channels 0..n from `[modules.arinc429]` (all eight without a readable
+/// config), label filter per channel from `[[arinc429.labels]]`.
+fn hi35990_setup(config: &str, speed: Speed) -> [Option<ChannelSetup>; a429_hi35990::CHANNELS] {
+    let cfg = std::fs::read_to_string(config).map_err(|e| e.to_string()).and_then(|s| cfb_core::config::Config::from_toml(&s).map_err(|e| e.to_string()));
+    let (n, defs) = match &cfg {
+        Ok(c) => (
+            c.modules.arinc429.as_ref().map_or(a429_hi35990::CHANNELS, |a| a.channels as usize),
+            c.arinc429.labels.iter().filter_map(|d| u16::from_str_radix(&d.label, 8).ok().map(|l| (d.channel, l))).collect::<Vec<_>>(),
+        ),
+        Err(e) => {
+            eprintln!("cfb-io: {config}: {e}; HI-35990: all 8 channels, no label filter");
+            (a429_hi35990::CHANNELS, Vec::new())
+        }
+    };
+    std::array::from_fn(|i| (i < n).then(|| ChannelSetup { speed, labels: a429_hi35990::label_filter(&defs, i as u8) }))
+}
+
+enum A429Kind {
+    Hi3593 { aclk: Option<u8> },
+    Hi35990 { setup: Box<[Option<ChannelSetup>; a429_hi35990::CHANNELS]> },
+}
+
+enum A429Chip {
+    Hi3593(Hi3593<SpidevBus>),
+    Hi35990(Box<Hi35990<SpidevBus>>),
+}
+
+impl A429Chip {
+    fn poll(&mut self) -> std::io::Result<Vec<(u8, u32)>> {
+        match self {
+            A429Chip::Hi3593(c) => c.poll(),
+            A429Chip::Hi35990(c) => c.poll(),
+        }
+    }
+    fn first_channel(&self) -> u8 {
+        match self {
+            A429Chip::Hi3593(c) => c.first_channel,
+            A429Chip::Hi35990(c) => c.first_channel,
+        }
+    }
+    fn fifo_full_events(&self) -> u64 {
+        match self {
+            A429Chip::Hi3593(c) => c.fifo_full_events,
+            A429Chip::Hi35990(c) => c.fifo_full_events,
+        }
+    }
+}
+
+/// Reader thread: initialise every receiver chip (each passes its start-up
+/// self-test), then poll the FIFOs. Any failure stops ARINC input (no
+/// `a429=` token): cfbd then sees the aircraft data as lost and falls back
+/// to the own sensors. The HI-35990 has 4-word FIFOs: polled every ≤ 2 ms.
+fn spawn_a429(kind: A429Kind, devs: Vec<String>, speed: Speed, poll_ms: u64, out: Arc<Mutex<Vec<(u8, u32)>>>) {
     std::thread::spawn(move || {
         let mut chips = Vec::new();
-        for (i, d) in devs.iter().enumerate() {
-            let r = SpidevBus::open(d, 2_000_000).and_then(|bus| {
-                let mut c = Hi3593::new(bus, 2 * i as u8);
-                c.init([speed; 2], aclk).map(|_| c)
+        let mut next_ch = 0u8;
+        for d in &devs {
+            let r = SpidevBus::open(d, 2_000_000).and_then(|bus| match &kind {
+                A429Kind::Hi3593 { aclk } => {
+                    let mut c = Hi3593::new(bus, next_ch);
+                    c.init([speed; 2], *aclk).map(|_| A429Chip::Hi3593(c))
+                }
+                A429Kind::Hi35990 { setup } => {
+                    let mut c = Hi35990::new(bus, next_ch);
+                    c.init((**setup).clone()).map(|_| A429Chip::Hi35990(Box::new(c)))
+                }
             });
             match r {
-                Ok(c) => chips.push(c),
+                Ok(c) => {
+                    next_ch += match c {
+                        A429Chip::Hi3593(_) => 2,
+                        A429Chip::Hi35990(_) => a429_hi35990::CHANNELS as u8,
+                    };
+                    chips.push(c)
+                }
                 Err(e) => {
                     eprintln!("cfb-io: ARINC 429 receiver {d}: {e}; ARINC input off");
                     return;
                 }
             }
         }
-        eprintln!("cfb-io: ARINC 429: {} receiver chip(s), channels 0..{}", chips.len(), 2 * chips.len());
+        eprintln!("cfb-io: ARINC 429: {} receiver chip(s), channels 0..{next_ch}", chips.len());
         let (mut dropped, mut last_report) = (0u64, Instant::now());
         loop {
             for c in chips.iter_mut() {
@@ -205,13 +287,13 @@ fn spawn_a429(devs: Vec<String>, speed: Speed, aclk: Option<u8>, poll_ms: u64, o
                         buf.extend(w.into_iter().take(room));
                     }
                     Err(e) => {
-                        eprintln!("cfb-io: ARINC 429 receiver channel {}: {e}; ARINC input off", c.first_channel);
+                        eprintln!("cfb-io: ARINC 429 receiver channel {}: {e}; ARINC input off", c.first_channel());
                         return;
                     }
                 }
             }
             if last_report.elapsed() >= Duration::from_secs(60) {
-                let full: u64 = chips.iter().map(|c| c.fifo_full_events).sum();
+                let full: u64 = chips.iter().map(|c| c.fifo_full_events()).sum();
                 if dropped > 0 || full > 0 {
                     eprintln!("cfb-io: ARINC 429: {dropped} word(s) over the line limit, {full} full-FIFO poll(s) (poll faster)");
                 }
