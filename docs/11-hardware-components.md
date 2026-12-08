@@ -105,7 +105,7 @@ discretes, Wi-Fi) + reference sensor (GNSS + IMU) + ARINC 429 RX + cellular
 | EMI filter | Common-mode choke + π filter at the input; filtered connector | DO-160G Sec. 21 Cat M emissions (the hardest test for a box with a fast SoC and radios) |
 | DC/DC | 9–36 V → 5 V / 5 A synchronous buck (automotive grade, e.g. **TI LM5146-Q1** controller), or a rugged DC/DC module (RECOM / TDK-Lambda railway/military series) | Efficiency, wide input, frequency outside sensitive bands |
 | Hold-up | Supercapacitor bank + backup controller (**ADI LTC3350**) | Ride-through of short dropouts; on longer power loss ~5 s for queue snapshot and shutdown; **no lithium battery** |
-| Watchdog | External windowed watchdog (**TI TPS3431**) | Independent of the SoC |
+| Watchdog | External watchdog (**TI TPS3431**, kicked by cfbd; TPS3430 for a window watchdog) | Independent of the SoC |
 | Discrete inputs (WoW, oil pressure, maintenance key, …) | Optocouplers (e.g. **Vishay VO617A** or Broadcom ACPL series), configurable for 28 V/open and ground/open | Galvanic isolation; can't load or drive aircraft lines |
 | **Hardware RF interlock** | Logic AND (**74LVC1G08**): `WoW_ground AND cell_enable` → modem **W_DISABLE#** and **FULL_CARD_POWER_OFF#** | Cellular off in flight **without relying on software**. This is the core of the safety argument |
 | ARINC 429 receiver | **Holt HI-35990** (8 RX channels, **no transmitter on the die**) behind a digital isolator (ADI ADuM family) + isolated DC/DC; HI-3593 (2 RX + on-chip TX, TX pins unrouted) for the bench | Receive-only by construction; high-impedance; bus-load check per installation |

@@ -131,7 +131,7 @@ Typical builds:
   for a final queue snapshot and a clean shutdown (`PWR_FAIL#`). No lithium
   battery in the box (avoids battery-installation requirements); the RTC
   uses a supercap or is set from GNSS at boot.
-* **External watchdog** in addition to the SoC watchdog, fed by `cfbd` via
+* **External watchdog** in addition to the SoC watchdog, kicked by `cfbd` (CFB-HLR-134) and the SoC watchdog fed via
   systemd. A hang causes a reset; repeated failed boots trigger the A/B
   fallback.
 
@@ -178,4 +178,4 @@ Use a 3 A CB on the non-essential (or avionics) bus.
 | Isolated UART RX | ISO7721 + RS-232 receiver | RX only |
 | CAN | MCP2518FD + isolated transceiver | listen-only mode + TXD tied |
 | DC/DC | 9–36 V in, 5 V 5 A out, automotive/aero grade | DO-160 Sec. 16 |
-| Watchdog | TPS3431 or similar | windowed |
+| Watchdog | TPS3431 or similar | timeout watchdog, kicked by cfbd (CFB-HLR-134) |

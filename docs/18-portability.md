@@ -49,6 +49,7 @@ Compute Module 5 (integrated unit, docs/14). Everything board-specific is in
 | `os/boards/rpi5/cfb-portable-overlay.dts` | Device-tree overlay: IMU and barometer on I²C | The board's overlay or base device tree with the same sensors |
 | `os/boards/rpi5/config.txt.snippet` | Pi firmware settings: I²C, UART, LEDs, USB current | The board's boot configuration |
 | `os/boards/rpi5/io.env.portable-kit` | GPIO chip and line numbers, sensor names | Same keys, the new board's lines |
+| `os/boards/cm5-hw100/config.txt.snippet` | Integrated unit (CM5 on the base carrier): UARTs, SPI, CAN, PPS, LEDs, `cell_enable` and watchdog lines; draft until carrier rev A (docs/19 §5) | The board's boot configuration |
 | `os/yocto/` (`meta-raspberrypi` based) | Image, kernel options, A/B partitions | A BSP layer for the board; keep `meta-cfb` recipes unchanged |
 
 Steps:

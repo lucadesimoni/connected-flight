@@ -54,6 +54,9 @@ pub struct Config {
     /// Status lights (sysfs LED class paths).
     #[serde(default)]
     pub status_leds: Option<StatusLedConfig>,
+    /// Hardware outputs of the integrated unit (docs/19 §5).
+    #[serde(default)]
+    pub outputs: Option<OutputsConfig>,
     /// Iridium SBD modem (non-IP). Mutually exclusive with an IP bearer
     /// for `iridium` in `[transport]`.
     #[serde(default)]
@@ -112,6 +115,18 @@ impl Default for PowerConfig {
     fn default() -> Self {
         Self { shutdown_after_s: 5.0, off_cmd: vec!["systemctl".into(), "poweroff".into()] }
     }
+}
+
+/// LED-class paths of the integrated unit's output lines (gpio-led overlay,
+/// default off). Absent = not fitted (portable kit).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct OutputsConfig {
+    /// `cell_enable` into the RF interlock AND gate (CFB-HLR-133).
+    #[serde(default)]
+    pub cell_enable: Option<String>,
+    /// External watchdog input, toggled every main-loop pass (CFB-HLR-134).
+    #[serde(default)]
+    pub watchdog_kick: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

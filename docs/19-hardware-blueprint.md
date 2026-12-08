@@ -30,7 +30,7 @@ been built or measured yet; values are design values.
 | HW-02 | Cellular transmitter off in flight independent of software | 74LVC1G08 AND of `WoW_ground` and `cell_enable` driving the modem's `W_DISABLE#` and `FULL_CARD_POWER_OFF#` |
 | HW-03 | 28 V and 14 V DC aircraft systems, DO-160G Sec. 16 (normal, abnormal, surges, dropouts) and Sec. 17 (spikes) | Section 4 power tree |
 | HW-04 | Clean shutdown and final queue snapshot on power loss, no lithium cells | 4-cell supercapacitor bank with LTC3350, `PWR_FAIL#` to the CM5 |
-| HW-05 | Hang → reset independent of the SoC | External windowed watchdog TPS3431 on the CM5 `RUN_PG` / reset |
+| HW-05 | Hang → reset independent of the SoC | External watchdog TPS3431 (timeout type; TPS3430 if a window is wanted ◐) on the CM5 `RUN_PG` / reset, kicked by `cfbd` |
 | HW-06 | Modules detected and checked against the installed configuration | 24AA02E48 ID EEPROM per module (record format docs/16 §3) |
 | HW-07 | Operating temperature of the installation zone (to be fixed per DO-160G category) | Parts −40 °C rated except the CM5 (−20 °C) → cold-start inhibit and self-heat (section 9.3) |
 | HW-08 | Conduction-cooled, no fan; mass ≤ 0.9 kg without antennas | Section 9 |
@@ -100,7 +100,7 @@ J1-A/B 28 V (14 V) ─ F1 ─ TVS1 ─ Q1/Q2 ideal diode ─ Q3 surge stopper �
 | C-bank | 4 × 10 F / 2.7 V EDLC, −40 °C rated (e.g. Eaton HV1020-2R7106-R, ◐) | 0.5 · 2.5 F · (10.8² − 9²) V² ≈ 45 J usable above 9 V → ≥ 4.5 s at 10 W; below 9 V the buck still runs down to 5.5 V input (≈ 108 J total) | ◐ part, ✔ arithmetic |
 | U4/U5 | TI **LM5146-Q1** 100 V synchronous buck controller, VQFN-20 | 5.5–100 V input, 0.8–60 V out, AEC-Q100, −40…+125 °C ✔; switching frequency set to 440 kHz (outside 108–137 MHz VHF and L-band harmonics plan, EMI design note) | ✔ part, ◐ frequency plan |
 | U6/U7 | TI TPS62130-Q1 (3 A step-down) | 3V3 and 3V8 rails | ◐ |
-| U8 | TI **TPS3431-Q1** windowed watchdog | WDI from GPIO20, timeout set by CWD capacitor to ≈ 10 s; RESET → CM5 `RUN_PG` | ◐ (timeout capacitor value) |
+| U8 | TI **TPS3431-Q1** watchdog | WDI from GPIO20, timeout set by CWD capacitor to ≈ 10 s; RESET → CM5 `RUN_PG` | ◐ (timeout capacitor value) |
 
 **Why the backup sits before the 5 V buck.** The LTC3350 stores energy at
 up to 10.8 V instead of 5 V, i.e. more than four times the energy for the
@@ -123,7 +123,7 @@ Certus). Aircraft CB 3 A.
 | Retention | 4 × M2.5 standoffs + screws, thread-locked; module corners staked after inspection | Vibration (DO-160G Sec. 8) | design |
 | RTC backup | CM5 `VBAT` from a 0.1 F supercap (no coin cell); time set from GNSS at boot | No lithium in the box (HW-04) | design |
 
-GPIO plan (BCM numbers). It **keeps the portable kit's assignments**
+GPIO plan (BCM numbers), as `os/boards/cm5-hw100/config.txt.snippet`. It **keeps the portable kit's assignments** except GPIO23 (radio switch sense on the kit, `cell_enable` output here)
 (`os/boards/rpi5/config.txt.snippet`, `os/systemd/io.env`) so configuration
 and software carry over unchanged:
 
@@ -386,8 +386,8 @@ eight HI-35990 channels give margin for all three types with one module.
 | # | Item | Type |
 |---|---|---|
 | 1 | Driver backend for the HI-3599x register set (HI-35990), same `SpiTransfer` trait and start-up read-back as the HI-3593 driver | software |
-| 2 | Drive `cell_enable` (GPIO23) from `cfbd` link state; today the modem radio is switched through ModemManager only | software |
-| 3 | External watchdog kick (GPIO20) from `cfbd`'s main loop, alongside the systemd watchdog | software |
+| 2 | ~~Drive `cell_enable` (GPIO23) from `cfbd` link state~~ **done**: `[outputs] cell_enable`, `cfb-drivers::hw_out`, CFB-HLR-133 | software |
+| 3 | ~~External watchdog kick (GPIO20) from `cfbd`'s main loop~~ **done**: `[outputs] watchdog_kick`, CFB-HLR-134 | software |
 | 4 | Read LTC3350 capacitor health (I²C) and report it as a maintenance item | software |
 | 5 | Confirm every ◐ value against the current datasheet revision; freeze the schematic | hardware |
 | 6 | Connector insert maps and contact part numbers with the connector supplier; J2 drawing | hardware |

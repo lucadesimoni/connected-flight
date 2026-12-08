@@ -24,6 +24,7 @@
 
 pub mod a429_hi3593;
 pub mod discretes;
+pub mod hw_out;
 pub mod iio;
 pub mod led;
 pub mod link;

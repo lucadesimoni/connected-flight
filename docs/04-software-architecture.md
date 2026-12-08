@@ -105,6 +105,8 @@ the HLR tests meaningful: the tests exercise the same code that flies.
 | CFB-HLR-130 | Ground web view: with users configured, access only with a valid account (PBKDF2-HMAC-SHA256, salted) or the view token; file downloads only for the admin role; failed logins slowed | `cfb-ground/auth.rs`, `web.rs` | `pbkdf2_hmac_sha256_known_vectors`, `users_login_roles_and_bad_input`, `user_roles_control_downloads`, `view_token_enforced_and_kept_on_links` |
 | CFB-HLR-131 | Ground retention: frames, positions and files older than the configured days shall be deleted, unfinished files after 30 days | `cfb-ground/store.rs` `purge` | `files_written_to_directory_and_retention_purges` |
 | CFB-HLR-132 | Ground alerts: events matching the alert patterns shall start the configured program without a shell, each (box, text) at most once per 10 min and at most 30 alerts per minute, suppressed alerts counted | `cfb-ground/alert.rs` | `alert_patterns_match_event_texts`, `alerts_deduplicated_and_rate_limited` |
+| CFB-HLR-133 | Integrated unit: the `cell_enable` line into the RF interlock shall be driven low at start and high only while the cellular link is fitted and permitted; a failing output shall be reported once as a health event | `cfb-drivers/hw_out.rs`, `cfbd` | `cell_enable_starts_low_follows_permission_and_reports_failure_once` |
+| CFB-HLR-134 | Integrated unit: the external watchdog input shall change level once per main-loop pass, at the same point as the systemd watchdog notification, so a hung `cfbd` causes a hardware reset | `cfb-drivers/hw_out.rs`, `cfbd` | `watchdog_kick_toggles_every_call` |
 
 ## Phase logic
 

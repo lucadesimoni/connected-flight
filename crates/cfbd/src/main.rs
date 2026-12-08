@@ -32,6 +32,7 @@ use cfb_core::ota::{Ota, OtaCmd, OtaCtx, OtaState};
 use cfb_core::reference;
 use cfb_core::status::{self, Fault, Lights, StatusInputs};
 use cfb_core::*;
+use cfb_drivers::hw_out::{CellEnable, WatchdogKick};
 use cfb_drivers::led::{Indicator, SysfsLed};
 use cfb_drivers::link::{LinkDriver, Rx};
 use cfb_drivers::link_sbd::SbdLink;
@@ -331,6 +332,17 @@ fn main() {
         (Some(l), false) => Some([SysfsLed::new(&l.green), SysfsLed::new(&l.amber), SysfsLed::new(&l.red)]),
         _ => None,
     };
+    // Integrated unit outputs (docs/19 §5): cell_enable starts low.
+    let outs = if simulate { None } else { cfg.outputs.clone() };
+    let mut cell_enable = outs.as_ref().and_then(|o| o.cell_enable.as_deref()).and_then(|p| match CellEnable::new(SysfsLed::new(p)) {
+        Ok(c) => Some(c),
+        Err(e) => {
+            eprintln!("cfbd: cell_enable output {p} not available: {e}");
+            None
+        }
+    });
+    let mut wdt_kick = outs.as_ref().and_then(|o| o.watchdog_kick.as_deref()).map(|p| WatchdogKick::new(SysfsLed::new(p)));
+    let mut wdt_err_logged = false;
     let gnss_fault_after = cfg.status_leds.as_ref().map_or(30.0, |l| l.gnss_fault_after_s);
     let mut faults: BTreeSet<Fault> = BTreeSet::new();
     let mut last_lights: Option<Lights> = None;
@@ -623,6 +635,13 @@ fn main() {
                 }
             }
         }
+        // CFB-HLR-133: software half of the cellular RF interlock.
+        if let Some(c) = cell_enable.as_mut() {
+            if let Err(e) = c.update(m.has_link(LinkKind::Cellular) && permitted(LinkKind::Cellular)) {
+                faults.insert(Fault::RfCommand);
+                out.event(t, MsgType::Health, Priority::Normal, format!("cell_enable output failed: {e}"));
+            }
+        }
         let mut still = Vec::new();
         for (kind, en, mut ch) in rf_children.drain(..) {
             match ch.try_wait() {
@@ -779,6 +798,15 @@ fn main() {
                 last_snapshot = Instant::now();
             }
             sd_notify("WATCHDOG=1");
+            // CFB-HLR-134: external watchdog, same liveness point as systemd's.
+            if let Some(w) = wdt_kick.as_mut() {
+                if let Err(e) = w.kick() {
+                    if !wdt_err_logged {
+                        eprintln!("cfbd: watchdog kick failed: {e}");
+                        wdt_err_logged = true;
+                    }
+                }
+            }
         }
 
         // ---- OTA (CFB-HLR-041..044)

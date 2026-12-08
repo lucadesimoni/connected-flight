@@ -302,3 +302,9 @@ down_after_s = 45
 [files]
 outbox = "/var/lib/cfb/outbox"
 max_file_bytes = 67108864
+
+# Integrated unit output lines (os/boards/cm5-hw100/config.txt.snippet).
+# Omit on the portable kit. cell_enable: CFB-HLR-133; watchdog: CFB-HLR-134.
+[outputs]
+cell_enable = "/sys/class/leds/cfb-cell-enable"
+watchdog_kick = "/sys/class/leds/cfb-wdt"

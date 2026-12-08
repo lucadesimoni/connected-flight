@@ -1,0 +1,40 @@
+# Copyright (c) 2026 Outthinkx by Luca De Simoni. All rights reserved.
+# Proprietary software, not open source. See LICENSE.
+# /boot/firmware/config.txt additions for the integrated unit CFB-HW-100
+# (CM5 on the base carrier). Pin plan: docs/19 section 5. DRAFT until the
+# carrier rev A bring-up: overlay names and parameters are from the
+# Raspberry Pi 5 overlay set and must be confirmed on the hardware.
+#
+# Differences from the portable kit (os/boards/rpi5): no radio switch
+# (GPIO23 is cell_enable, an output into the RF interlock AND gate), no UPS
+# HAT (PWR_FAIL# from the LTC3350 on GPIO6), IMU/baro on the same I2C1.
+
+# I2C1 (GPIO2/3): ISM330DHCX, BMP390, LTC3350. Sensor overlay as on the kit.
+dtparam=i2c_arm=on
+dtoverlay=cfb-portable
+# I2C0 (GPIO0/1): module ID EEPROMs, TCA9534 expander.
+dtoverlay=i2c0-pi5
+
+# UART0 (GPIO14/15): GNSS. UART4 (GPIO12/13): Iridium. UART2 RX (GPIO5): RS-422.
+dtparam=uart0
+dtoverlay=uart4-pi5
+dtoverlay=uart2-pi5
+# GNSS time pulse.
+dtoverlay=pps-gpio,gpiopin=18
+
+# SPI0: CE0 = ARINC 429 receiver, CE1 = MCP2518FD (INT# on GPIO16).
+dtparam=spi=on
+dtoverlay=mcp251xfd,spi0-1,interrupt=16
+
+# Status LEDs.
+dtoverlay=gpio-led,gpio=17,label=cfb-green
+dtoverlay=gpio-led,gpio=27,label=cfb-amber
+dtoverlay=gpio-led,gpio=22,label=cfb-red
+# Output lines driven by cfbd ([outputs] in cfb.toml), low at boot.
+dtoverlay=gpio-led,gpio=23,label=cfb-cell-enable
+dtoverlay=gpio-led,gpio=20,label=cfb-wdt
+# Annunciator "CFB FAULT" (isolated open-drain on J1-L).
+dtoverlay=gpio-led,gpio=21,label=cfb-annunciator
+
+# CPU capped for the conduction-cooled enclosure (docs/19 section 9.2).
+arm_freq=1500
