@@ -37,6 +37,7 @@ use cfb_drivers::led::{Indicator, SysfsLed};
 use cfb_drivers::link::{LinkDriver, Rx};
 use cfb_drivers::link_sbd::SbdLink;
 use cfb_drivers::link_udp::UdpBearer;
+use cfb_drivers::ltc3350::{LinuxSmbus, Ltc3350};
 use input::{Inputs, LineInputs};
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -343,6 +344,18 @@ fn main() {
     });
     let mut wdt_kick = outs.as_ref().and_then(|o| o.watchdog_kick.as_deref()).map(|p| WatchdogKick::new(SysfsLed::new(p)));
     let mut wdt_err_logged = false;
+    // Supercapacitor health (CFB-HLR-136): read once a minute.
+    let mut supercap = cfg.supercap.as_ref().filter(|_| !simulate).and_then(|c| {
+        match LinuxSmbus::open(&c.i2c).map(Ltc3350::new).and_then(|mut d| d.init(c.cap_esr_per(), c.cap_scale_small).map(|_| d)) {
+            Ok(d) => Some((d, c.clone())),
+            Err(e) => {
+                eprintln!("cfbd: supercap controller on {}: {e}", c.i2c);
+                None
+            }
+        }
+    });
+    let mut supercap_findings: Vec<String> = Vec::new();
+    let mut last_supercap_t = f64::NEG_INFINITY;
     let gnss_fault_after = cfg.status_leds.as_ref().map_or(30.0, |l| l.gnss_fault_after_s);
     let mut faults: BTreeSet<Fault> = BTreeSet::new();
     let mut last_lights: Option<Lights> = None;
@@ -633,6 +646,23 @@ fn main() {
                     }
                     rf_last_cmd.insert(kind, t);
                 }
+            }
+        }
+        // CFB-HLR-136: supercapacitor bank health, a maintenance item.
+        if let Some((d, c)) = supercap.as_mut() {
+            if t - last_supercap_t >= 60.0 {
+                last_supercap_t = t;
+                let found = match d.read() {
+                    Ok(raw) => cfb_core::supercap::assess(&cfb_core::supercap::convert(&raw, c), c),
+                    Err(e) => vec![format!("supercap: controller not readable: {e}")],
+                };
+                for f in found.iter().filter(|f| !supercap_findings.contains(f)) {
+                    out.event(t, MsgType::Health, Priority::Normal, f.clone());
+                }
+                if found.is_empty() && !supercap_findings.is_empty() {
+                    out.event(t, MsgType::Health, Priority::Normal, "supercap: OK".into());
+                }
+                supercap_findings = found;
             }
         }
         // CFB-HLR-133: software half of the cellular RF interlock.

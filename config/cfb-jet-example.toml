@@ -308,3 +308,16 @@ max_file_bytes = 67108864
 [outputs]
 cell_enable = "/sys/class/leds/cfb-cell-enable"
 watchdog_kick = "/sys/class/leds/cfb-wdt"
+
+# Supercapacitor hold-up health (integrated unit, LTC3350 on I2C1, CFB-HLR-136).
+# rt_over_rtst and rsnsc_ohm come from the carrier schematic (docs/19 section 4).
+# Omit on the portable kit.
+[supercap]
+i2c = "/dev/i2c-1"
+rt_over_rtst = 1.0
+rsnsc_ohm = 0.016
+cells = 4
+nominal_f = 2.5
+min_cap_pct = 80.0
+max_esr_ohm = 0.2
+test_period_s = 86400

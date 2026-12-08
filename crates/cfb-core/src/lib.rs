@@ -34,6 +34,7 @@ pub mod queue;
 pub mod reference;
 pub mod sbd;
 pub mod status;
+pub mod supercap;
 pub mod update;
 pub mod urlenc;
 

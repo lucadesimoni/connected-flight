@@ -11,4 +11,5 @@ publish.workspace = true
 
 [dependencies]
 cfb-core = { path = "../cfb-core" }
+i2cdev = "0.6"
 spidev = "0.7"

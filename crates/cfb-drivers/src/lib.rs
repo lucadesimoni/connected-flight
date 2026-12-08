@@ -31,6 +31,7 @@ pub mod led;
 pub mod link;
 pub mod link_sbd;
 pub mod link_udp;
+pub mod ltc3350;
 pub mod module_eeprom;
 pub mod nmea_serial;
 pub mod serial;

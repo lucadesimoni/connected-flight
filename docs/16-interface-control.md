@@ -82,6 +82,7 @@ Label tables per installation from the OEM's avionics ICD → `[[arinc429.labels
 | Edge app package | TOML rule package, signed, in the ASCI (`cfb-core/src/edge.rs`, docs/06) | fields with defaults |
 | Software update package | RAUC bundle + `manifest.toml` + ASCI, Ed25519 / X.509 (docs/05) | – |
 | ARINC 429 receiver (internal) | Bench: Holt HI-3593 on SPI mode 0, ≤ 2 MHz; chip n → channels 2n, 2n+1; configuration read back at start (`a429_hi3593.rs`, CFB-HLR-112). Production: Holt HI-35990 on SPI mode 0, channels 0–7, label filter from the configuration, loopback self-test at start (`a429_hi35990.rs`, CFB-HLR-135). I/O error → ARINC input off | Holt DS35980 Rev. New (instruction set shared with HI-3596/97/98/99); checked at start |
+| Supercap controller (internal) | ADI LTC3350 on I²C1, address 0x09, SMBus read/write word; telemetry once a minute, capacitance/ESR test every `test_period_s` (`cfb-drivers/ltc3350.rs`, `cfb-core/supercap.rs`, CFB-HLR-136) | LTC3350 data sheet Rev. D; checked by read-back at start |
 | Module ID record (internal) | I²C EEPROM per module: `CFBM`, version 1, ASCII `key=value` lines (`id`, `pn`, `sn`, `rev`, more allowed), CRC-16/CCITT-FALSE, ≤ 128 bytes (`cfb-core/src/module_id.rs`, CFB-HLR-072); programmed with `cfb-module-id` | new keys allowed; incompatible change → version 2 |
 
 ## 4. Installation constraints

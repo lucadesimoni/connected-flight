@@ -390,7 +390,7 @@ eight HI-35990 channels give margin for all three types with one module.
 | 1 | ~~Driver for the HI-35990~~ **done**: `cfb-drivers::a429_hi35990` from Holt DS35980, loopback self-test at start, label filter loaded from the configuration, CFB-HLR-135 | software |
 | 2 | ~~Drive `cell_enable` (GPIO23) from `cfbd` link state~~ **done**: `[outputs] cell_enable`, `cfb-drivers::hw_out`, CFB-HLR-133 | software |
 | 3 | ~~External watchdog kick (GPIO20) from `cfbd`'s main loop~~ **done**: `[outputs] watchdog_kick`, CFB-HLR-134 | software |
-| 4 | Read LTC3350 capacitor health (I²C) and report it as a maintenance item | software |
+| 4 | ~~Read LTC3350 capacitor health~~ **done**: `cfb-drivers::ltc3350` + `cfb-core::supercap` from the LTC3350 data sheet Rev. D, `[supercap]` in cfb.toml, CFB-HLR-136 | software |
 | 5 | Confirm every ◐ value against the current datasheet revision; freeze the schematic | hardware |
 | 6 | Connector insert maps and contact part numbers with the connector supplier; J2 drawing | hardware |
 | 7 | Request quotes: Holt (HI-35990, lead time), Iridium VAR (9603N / 9770 and airtime), Quectel distributor, connector distributor | procurement |

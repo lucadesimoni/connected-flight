@@ -54,6 +54,9 @@ pub struct Config {
     /// Status lights (sysfs LED class paths).
     #[serde(default)]
     pub status_leds: Option<StatusLedConfig>,
+    /// Supercapacitor hold-up health (LTC3350, integrated unit).
+    #[serde(default)]
+    pub supercap: Option<crate::supercap::SupercapConfig>,
     /// Hardware outputs of the integrated unit (docs/19 §5).
     #[serde(default)]
     pub outputs: Option<OutputsConfig>,
@@ -321,6 +324,9 @@ impl Config {
     /// Reject configurations that would break a safety rule, so a bad file
     /// can't be loaded at all (CFB-HLR-050).
     pub fn validate(&self) -> Result<(), ConfigError> {
+        if let Some(s) = &self.supercap {
+            s.validate().map_err(ConfigError)?;
+        }
         for k in [LinkKind::Cellular, LinkKind::Wifi] {
             if let Some(p) = self.links.get(&k) {
                 if !p.ground_only {
