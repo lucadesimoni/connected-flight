@@ -45,5 +45,5 @@ architecture.
 
 **Known limitations.** Not run on the integrated hardware (does not
 exist yet); RAUC/Yocto image not built; release signing keys are
-development keys; tag not GPG-signed (provenance is the Sigstore build
+development keys; tag created by the release workflow, not GPG-signed (provenance is the Sigstore build
 attestation of the release workflow); plans are drafts pending the DOA.
