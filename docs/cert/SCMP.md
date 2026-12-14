@@ -54,7 +54,8 @@ records (`docs/05`). Release keys on a hardware token ⟨custodian⟩.
 3. The workflow builds per architecture with `--locked`, writes the
    trace matrix and SCI from exactly the released binaries, the source
    archive, vendored dependencies, `SHA256SUMS`, and a signed build
-   provenance attestation (Sigstore) per file. 0.x versions are
-   published as pre-releases.
+   provenance attestation (Sigstore) per file. Published as a full
+   release; only versions with a suffix (`1.2.0-rc.1`) are pre-releases.
+   The development status is stated in the release notes (CHANGELOG).
 4. Verification by anyone receiving a file: `sha256sum -c SHA256SUMS`
    and `gh attestation verify <file> -R <owner>/<repo>`.

@@ -150,5 +150,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          pre=""; case "${TAG}" in v0.*|*-*) pre="--prerelease";; esac
+          pre=""; case "${TAG}" in *-*) pre="--prerelease";; esac
           gh release create "${TAG}" dist/* --verify-tag $pre --title "Connected Flight Box ${TAG}" --notes-file notes.md
