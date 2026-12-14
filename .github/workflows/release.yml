@@ -1,0 +1,116 @@
+# Copyright (c) 2026 Outthinkx by Luca De Simoni. All rights reserved.
+# Proprietary software, not open source. See LICENSE.
+#
+# Release of a source baseline (docs/cert/SCMP.md): runs on a pushed tag
+# vX.Y.Z, only if the tag matches the workspace version and the full gate
+# passes. Produces per architecture the binaries, the trace matrix and the
+# Software Configuration Index built from exactly those binaries; plus the
+# source archive and vendored dependencies (SCMP section 4); SHA256SUMS;
+# and signed build provenance (Sigstore, GitHub artifact attestation)
+# binding every file to this commit and this workflow run.
+# Verify a download: gh attestation verify <file> -R <owner>/<repo>
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Tag matches workspace version and CHANGELOG
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          [ "${GITHUB_REF_NAME}" = "v$v" ] || { echo "tag ${GITHUB_REF_NAME} != workspace version v$v"; exit 1; }
+          grep -q "^## \[$v\]" CHANGELOG.md || { echo "CHANGELOG.md has no section [$v]"; exit 1; }
+      - run: sh scripts/check.sh
+
+  build:
+    needs: gate
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-24.04-arm, arch: aarch64 }
+          - { runner: ubuntu-latest, arch: x86_64 }
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release --locked --workspace
+      - run: python3 scripts/evidence.py
+      - run: python3 scripts/sci.py
+      - name: Package
+        run: |
+          n=cfb-${GITHUB_REF_NAME}-${{ matrix.arch }}-linux
+          mkdir -p dist "$n/bin"
+          for b in cfbd cfb-io cfb-maint cfb-release cfb-replay cfb-a429-survey cfb-loadgen cfb-module-id cfb-bringup cfb-ground; do
+            cp "target/release/$b" "$n/bin/"
+          done
+          cp LICENSE NOTICE.md CHANGELOG.md target/evidence/sci.md target/evidence/sci.json "$n/"
+          tar --sort=name --owner=0 --group=0 --mtime="@$(git log -1 --format=%ct)" -czf "dist/$n.tar.gz" "$n"
+          tar --sort=name --owner=0 --group=0 --mtime="@$(git log -1 --format=%ct)" -czf "dist/cfb-${GITHUB_REF_NAME}-${{ matrix.arch }}-evidence.tar.gz" -C target evidence
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.arch }}
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: dist-*
+          merge-multiple: true
+      - name: Source archive and vendored dependencies
+        run: |
+          git archive --format=tar.gz --prefix="cfb-${GITHUB_REF_NAME}-src/" -o "dist/cfb-${GITHUB_REF_NAME}-src.tar.gz" "${GITHUB_REF_NAME}"
+          cargo vendor --locked --versioned-dirs vendor > /dev/null
+          tar --sort=name --owner=0 --group=0 --mtime="@$(git log -1 --format=%ct)" -czf "dist/cfb-${GITHUB_REF_NAME}-vendor.tar.gz" vendor
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/cfb-*-src.tar.gz
+            dist/cfb-*-vendor.tar.gz
+      - name: Checksums and notes
+        run: |
+          (cd dist && sha256sum *.tar.gz > SHA256SUMS)
+          v=${GITHUB_REF_NAME#v}
+          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {p=1; next} /^## \[/ {p=0} p' CHANGELOG.md > notes.md
+          {
+            echo
+            echo "---"
+            echo "Commit: \`$(git rev-parse HEAD)\` · workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo
+            echo "Verify: \`sha256sum -c SHA256SUMS\` and \`gh attestation verify <file> -R ${GITHUB_REPOSITORY}\`."
+            echo "Each \`*-evidence.tar.gz\` holds the trace matrix and the Software Configuration Index of the binaries in the matching archive."
+          } >> notes.md
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""; case "${GITHUB_REF_NAME}" in v0.*|*-*) pre="--prerelease";; esac
+          gh release create "${GITHUB_REF_NAME}" dist/* --verify-tag $pre --title "Connected Flight Box ${GITHUB_REF_NAME}" --notes-file notes.md

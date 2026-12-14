@@ -39,3 +39,18 @@ images and bundles, for the life of the installations ⟨retention period⟩.
 
 Signed bundles and manifests, ASCI per hardware part, update gate, install
 records (`docs/05`). Release keys on a hardware token ⟨custodian⟩.
+
+## 6. Release procedure (implemented)
+
+1. Set `version` in the workspace `Cargo.toml`, add the section to
+   `CHANGELOG.md`, merge to `main` with CI green.
+2. Create `release/x.y` at that commit and an annotated tag `vX.Y.Z`
+   (signed with the custodian's key once one exists ⟨custodian⟩).
+3. Pushing the tag runs `.github/workflows/release.yml`: version and
+   changelog check, the full gate (`scripts/check.sh`), release build
+   per architecture with `--locked`, trace matrix and SCI from exactly
+   the released binaries, source archive, vendored dependencies,
+   `SHA256SUMS`, and a signed build provenance attestation (Sigstore)
+   per file. 0.x versions are published as pre-releases.
+4. Verification by anyone receiving a file: `sha256sum -c SHA256SUMS`
+   and `gh attestation verify <file> -R <owner>/<repo>`.

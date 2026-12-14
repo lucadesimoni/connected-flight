@@ -42,4 +42,9 @@ jobs:
             target/release/cfb-io
             target/release/cfb-maint
             target/release/cfb-release
+            target/release/cfb-replay
+            target/release/cfb-a429-survey
+            target/release/cfb-loadgen
+            target/release/cfb-module-id
+            target/release/cfb-bringup
             target/release/cfb-ground

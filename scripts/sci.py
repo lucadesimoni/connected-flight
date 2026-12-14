@@ -12,7 +12,8 @@ import hashlib, json, os, subprocess, sys, tomllib, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "target", "evidence")
-BINARIES = ["cfbd", "cfb-io", "cfb-maint", "cfb-release", "cfb-replay", "cfb-a429-survey", "cfb-ground"]
+BINARIES = ["cfbd", "cfb-io", "cfb-maint", "cfb-release", "cfb-replay", "cfb-a429-survey", "cfb-loadgen",
+            "cfb-module-id", "cfb-bringup", "cfb-ground"]
 
 
 def sh(*cmd):
