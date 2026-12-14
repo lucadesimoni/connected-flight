@@ -23,6 +23,9 @@ getent group gpio >/dev/null || groupadd --system gpio
 usermod -aG dialout,gpio cfb
 
 install -m 755 target/release/cfbd target/release/cfb-io target/release/cfb-release target/release/cfb-maint /usr/local/bin/
+# Bring-up and qualification tools (docs/20); harmless on a fielded unit
+for b in cfb-bringup cfb-module-id cfb-a429-survey; do [ -f target/release/$b ] && install -m 755 target/release/$b /usr/local/bin/; done
+install -m 755 scripts/thermal-soak.sh /usr/local/bin/cfb-thermal-soak
 install -m 755 scripts/verify-hardware.sh /usr/local/bin/cfb-verify-hardware
 install -d -m 755 /etc/cfb /etc/cfb/apps
 [ -f /etc/cfb/cfb.toml ] || install -m 644 config/cfb-bench-pi5.toml /etc/cfb/cfb.toml

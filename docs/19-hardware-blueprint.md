@@ -94,13 +94,13 @@ J1-A/B 28 V (14 V) ─ F1 ─ TVS1 ─ Q1/Q2 ideal diode ─ Q3 surge stopper �
 |---|---|---|---|
 | F1 | Littelfuse 0466003.NR (3 A, 1206) or resettable PTC | Board-level protection behind the aircraft CB | ◐ |
 | TVS1 | Littelfuse SMDJ40CA (bidirectional, 3000 W) | Clamps DO-160G Sec. 17 spikes ahead of the ideal diode | ◐ |
-| U1 | TI **LM74700-Q1** ideal-diode controller + 2 × 60 V N-MOSFET (e.g. Nexperia BUK9Y12-60E) | Reverse-polarity, low drop instead of a Schottky | ◐ (input range 3.2–65 V per TI family data) |
+| U1 | TI **LM74700-Q1** ideal-diode controller + 2 × 60 V N-MOSFET (e.g. Nexperia BUK9Y12-60E) | Reverse-polarity, low drop instead of a Schottky; 3.2–65 V operating, 3.9 V start-up, −65 V reverse ✔ (SNOSD17G) | ✔ / FET ◐ |
 | U2 | ADI **LTC4380-2** surge stopper (28 V gate clamp variant) | 4–72 V operation, 8 µA, AEC-Q100, reverse input protection to −60 V ✔ | ✔ |
 | U3 | ADI **LTC3350** supercapacitor backup controller, QFN-38 5 × 7 mm | VIN 4.5–35 V, 1–4 caps in series, ≤ 5 V per cap, balancing, I²C health monitor ✔ | ✔ |
 | C-bank | 4 × 10 F / 2.7 V EDLC, −40 °C rated (e.g. Eaton HV1020-2R7106-R, ◐) | 0.5 · 2.5 F · (10.8² − 9²) V² ≈ 45 J usable above 9 V → ≥ 4.5 s at 10 W; below 9 V the buck still runs down to 5.5 V input (≈ 108 J total) | ◐ part, ✔ arithmetic |
 | U4/U5 | TI **LM5146-Q1** 100 V synchronous buck controller, VQFN-20 | 5.5–100 V input, 0.8–60 V out, AEC-Q100, −40…+125 °C ✔; switching frequency set to 440 kHz (outside 108–137 MHz VHF and L-band harmonics plan, EMI design note) | ✔ part, ◐ frequency plan |
-| U6/U7 | TI TPS62130-Q1 (3 A step-down) | 3V3 and 3V8 rails | ◐ |
-| U8 | TI **TPS3431-Q1** watchdog | WDI from GPIO20, timeout set by CWD capacitor to ≈ 10 s; RESET → CM5 `RUN_PG` | ◐ (timeout capacitor value) |
+| U6/U7 | TI **TPS62130A-Q1** (3 A step-down) | 3V3 and 3V8 rails; 3–17 V in, 0.9–6 V out, −40…+125 °C junction, AEC-Q100, ≈ 2.5 MHz switching (EMI plan, docs/20 §4.4) ✔ | ✔ |
+| U8 | TI **TPS3431-Q1** watchdog | WDI from GPIO20, timeout set by CWD capacitor: t(ms) = 77.4 × C(nF) + 55 → **130 nF C0G ≈ 10.1 s**; RESET → CM5 `RUN_PG` | ◐ (equation from the TPS3431 datasheet; confirm on the Q1 revision) |
 
 **Why the backup sits before the 5 V buck.** The LTC3350 stores energy at
 up to 10.8 V instead of 5 V, i.e. more than four times the energy for the
@@ -163,7 +163,7 @@ J4 for the LEO terminal, physically separate from the maintenance port J3
 
 | Ref | Part | Data | Status |
 |---|---|---|---|
-| U10 | u-blox **NEO-F10N** (L1/L5), 12.2 × 16.0 mm, NEO pin-compatible | 1 UART, configurable time pulse 0.25 Hz–10 MHz, EXTINT ✔; −40 °C min ✔ | ✔ / max temperature ◐ |
+| U10 | u-blox **NEO-F10N** (L1/L5), 12.2 × 16.0 mm, NEO pin-compatible | 1 UART, configurable time pulse 0.25 Hz–10 MHz, EXTINT ✔; −40…+85 °C ✔ | ✔ |
 | | LNA bias: 5 V via current-limited switch (TI TPS2553, 100 mA) + bias-T; antenna short/open detection to ADC | Active aviation antenna supply | ◐ |
 | U11 | ST **ISM330DHCX** 6-axis IMU, ±16 g / ±4000 dps | −40…+105 °C ✔, I²C/SPI | ✔ |
 | U12 | Bosch **BMP390** (optional, unpressurised types only; cabin altitude on pressurised types) | Full accuracy 0…+65 °C, operation −40…+85 °C ✔ | ✔ |
@@ -180,10 +180,10 @@ the lid matches `[imu] axes` (docs/07).
 | U20 | Holt **HI-35990PSTF-40**: octal ARINC 429 receiver, SPI, 24-pin wide SOIC, −55…+125 °C, `-40` inputs with external 40 kΩ series resistors (for lightning protection circuitry); industrial alternative HI-35990PSIF-40 (−40…+85 °C) | 8 receivers, **4-word FIFO per channel**, 16-label filter per channel, no digital transmitter ✔; 3.3 V or 5 V; SPI mode 0, SCK period ≥ 130 ns; ±30 V common mode ✔ (Holt DS35980 Rev. New, 08/2022); lightning levels per Holt AN-300 ◐ | ✔ |
 | | Bench alternative: Holt HI-3593 (2 RX + 1 TX, 3.3 V, on-chip ±5 V, 1 MHz ACLK ±1 %) ✔ on the ADK-3593 board | Existing driver `cfb-drivers::a429_hi3593` | ✔ |
 | X20 | 1.000 MHz oscillator, ±50 ppm (ACLK; datasheet: 1 MHz ±0.1 %, 60/40 duty) ✔ | ARINC timing reference | ◐ part |
-| U21 | ADI **ADuM141E** (or ADuM3151) digital isolator for SPI + isolated DC/DC (ADI ADuM5020) | Galvanic isolation of the ARINC side (HW-01) | ◐ |
-| U22 | Microchip **MCP2518FD** CAN FD controller (SPI) | Listen-only operating mode configured by the driver | ◐ |
+| U21 | ADI **ADuM141E** (or ADuM3151) digital isolator for SPI + isolated DC/DC (ADI ADuM5020) | Galvanic isolation of the ARINC side (HW-01); ADuM141E: 150 Mbps, AEC-Q100, up to 125 °C ✔ (not the ADuM141ES aerospace variant) | ✔ / ADuM5020 ◐ |
+| U22 | Microchip **MCP2518FD** CAN FD controller (SPI) | Listen-only operating mode (passive: no ACK, no error frames), set by the Linux mcp251xfd driver with `listen-only on`; proven by docs/20 §3 step 9 | ✔ |
 | U23 | TI **ISO1042-Q1** isolated CAN FD transceiver, SOIC-8 (DWV) | ±70 V bus fault protection, ±30 V common mode, −40…+125 °C ✔; **TXD strapped recessive** on the isolated side | ✔ |
-| U24 | TI **ISO1410** isolated RS-422/485 transceiver, driver enable **tied off**, DE pin to GND | Receive only | ◐ |
+| U24 | TI **ISO1410** isolated RS-422/485 transceiver, driver enable **tied off**, DE pin to GND | Receive only; half-duplex 500 kbps, 5 kVrms ✔ (SLLSF22H) | ✔ / temperature ◐ |
 | U25 | 24AA02E48 | Module ID | ✔ |
 
 The 4-word FIFO is the design constraint: `cfb-io` polls every 2 ms and loads each channel's configured labels (≤ 16) into the chip, so only wanted words are stored (a channel with more labels accepts all; full-FIFO events are counted and reported).
@@ -323,12 +323,12 @@ Prices are planning estimates (EUR, December 2026), not quotes.
 | 5 | Supercap backup controller | LTC3350EUHF#PBF ✔ | 1 | 14 |
 | 6 | EDLC 10 F / 2.7 V, −40 °C | Eaton HV1020-2R7106-R ◐ | 4 | 12 |
 | 7 | Buck controller (5 V; 12 V option) | LM5146QRGYRQ1 ◐ | 1–2 | 8 |
-| 8 | 3 A step-down (3V3, 3V8) | TPS62130AQRGTRQ1 ◐ | 2 | 5 |
+| 8 | 3 A step-down (3V3, 3V8) | TPS62130AQRGTRQ1 ✔ | 2 | 5 |
 | 9 | Watchdog | TPS3431SDRBRQ1 ◐ | 1 | 2 |
-| 10 | Isolated digital inputs | ISO1212DBQR ◐ | 2 | 8 |
+| 10 | Isolated digital inputs | ISO1212DBQR ✔ (−40…+125 °C) | 2 | 8 |
 | 11 | AND gate (RF interlock) | SN74LVC1G08DBVR | 1 | 0.3 |
 | 12 | I/O expander | TCA9534PWR | 1 | 1 |
-| 13 | GbE controller (LEO port) | Intel I210-IT ◐ | 1 | 12 |
+| 13 | GbE controller (LEO port) | Intel I210-IT ◐ (heat path, docs/20 §2.1) | 1 | 12 |
 | 14 | GNSS | u-blox NEO-F10N | 1 | 25 |
 | 15 | IMU | ST ISM330DHCXTR | 1 | 8 |
 | 16 | Barometer (optional) | Bosch BMP390 | 0–1 | 4 |
@@ -391,9 +391,9 @@ eight HI-35990 channels give margin for all three types with one module.
 | 2 | ~~Drive `cell_enable` (GPIO23) from `cfbd` link state~~ **done**: `[outputs] cell_enable`, `cfb-drivers::hw_out`, CFB-HLR-133 | software |
 | 3 | ~~External watchdog kick (GPIO20) from `cfbd`'s main loop~~ **done**: `[outputs] watchdog_kick`, CFB-HLR-134 | software |
 | 4 | ~~Read LTC3350 capacitor health~~ **done**: `cfb-drivers::ltc3350` + `cfb-core::supercap` from the LTC3350 data sheet Rev. D, `[supercap]` in cfb.toml, CFB-HLR-136 | software |
-| 5 | Confirm every ◐ value against the current datasheet revision; freeze the schematic | hardware |
+| 5 | Confirm every ◐ value against the current datasheet revision; freeze the schematic. **Research status and freeze checklist: docs/20 §2**; bring-up procedure and tool `cfb-bringup`: docs/20 §3 | hardware |
 | 6 | Connector insert maps and contact part numbers with the connector supplier; J2 drawing | hardware |
-| 7 | Request quotes: Holt (HI-35990, lead time), Iridium VAR (9603N / 9770 and airtime), Quectel distributor, connector distributor | procurement |
+| 7 | Request quotes: Holt (HI-35990, lead time), Iridium VAR (9603N / 9770 and airtime), Quectel distributor, connector distributor, Raspberry Pi (CM5 commitment). **RFQ texts ready: docs/21 §3** (not sent) | procurement |
 
 ## 14. Sources (checked December 2026)
 

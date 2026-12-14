@@ -87,6 +87,8 @@ Index with reading paths per role, conventions and glossary:
 | [17 Load test](docs/17-load-test.md) | Bus, edge and burst load test: method, results, findings, rerun on the target |
 | [18 Portability](docs/18-portability.md) | Hardware platforms and aircraft types: what is portable, how to port a board or add a type |
 | [19 Hardware blueprint](docs/19-hardware-blueprint.md) | Integrated unit build specification: researched part numbers, power tree, CM5 pin plan, connector pinouts, BOM, qualification path |
+| [20 Rev A bring-up and pre-compliance](docs/20-rev-a-bringup-and-precompliance.md) | Schematic-freeze checklist, bring-up procedure with `cfb-bringup`, EMI and thermal pre-tests |
+| [21 External requests](docs/21-external-requests.md) | Pilatus ARINC data request, RFQ texts, DOA partner and DO-160G lab shortlist |
 | [cert/](docs/cert/README.md) | Drafts: FHA, PSAC, SDP, SVP, SCMP, SQAP (inputs for the OEM's DO) |
 
 ## Repository layout
@@ -220,5 +222,6 @@ cfb-release verify <pubkey-hex> manifest.toml
 | Ground service for production: user accounts, retention, alerting, file reassembly | Done (PBKDF2 users with viewer/admin roles, retention, exec alerting, SHA-256-verified file reassembly) |
 | Starlink terminal installation approval per type | **To do** (outside the box) |
 | Yocto/Buildroot image, secure boot, dm-verity | **To do** (RAUC + units provided) |
-| Carrier board, enclosure, DO-160G tests | **To do** |
+| Carrier board, enclosure, DO-160G tests | **To do**; prepared: schematic-freeze checklist, bring-up tool `cfb-bringup`, EMI/thermal pre-test plan and `cfb-thermal-soak` (docs/20) |
+| Pilatus ARINC data, supplier quotes, DOA partner, DO-160G lab | **To do by the owner**; request texts and shortlists ready (docs/21) |
 | PSAC / SDP / SVP / SCMP / SQAP, FHA sign-off, approval | **To do** with your DOA |
