@@ -7,6 +7,19 @@ The release workflow (`.github/workflows/release.yml`) refuses a tag
 without its section here. Versions 0.x are **development baselines**:
 not approved software, not for installation on an aircraft.
 
+## [0.1.1] – 2026-12-17
+
+Release-process baseline; the software and documentation are the same as
+0.1.0 apart from the items below. Supersedes 0.1.0 as the current
+release (0.1.0 was published as a pre-release and stays available
+unchanged, for traceability).
+
+* Release workflow: releases are created from `release/x.y` branches,
+  the workflow tags after the full gate passed; full releases by
+  default, pre-release only for suffixed versions (docs/cert/SCMP.md §6).
+* Status and limitations: as 0.1.0. Development baseline, not approved,
+  not for installation on an aircraft.
+
 ## [0.1.0] – 2026-12-14
 
 First tagged development baseline of the Connected Flight Box software
