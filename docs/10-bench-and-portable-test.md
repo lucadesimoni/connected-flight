@@ -32,6 +32,10 @@ sudo ground/install-ground.sh ./wg-keys/server/wg0.conf
 
 ### 2.2 Box (Pi 5)
 
+Quickest route: install a release with `get-cfb.sh --mode bench` (or
+`--mode portable`) and run the guided tests with `sudo cfb-test --suite bench`,
+which writes a signed-off report per run (docs/22). From source:
+
 ```sh
 curl https://sh.rustup.rs -sSf | sh       # Rust, then: source ~/.cargo/env
 git clone <repo> && cd connected-flight && cargo build --release

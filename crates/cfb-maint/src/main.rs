@@ -110,7 +110,7 @@ fn page(status: &serde_json::Value, msg: &str) -> String {
 table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}}
 .led{{display:inline-block;width:18px;height:18px;border-radius:50%;margin-right:6px;vertical-align:middle}}
 @keyframes b{{50%{{background:#555}}}}form{{display:inline-block;margin:4px 8px 4px 0}}
-.msg{{padding:8px;background:#ffe;border:1px solid #cc9}}</style></head><body>
+.msg{{padding:8px;background:#ffe;border:1px solid #cc9}}.ev{{background:#fff;border:1px solid #ddd;padding:8px;font-size:13px;max-height:360px;overflow:auto;white-space:pre-wrap}}</style></head><body>
 <h1>CFB {reg} <small>v{ver}</small></h1>
 {msg}
 <p>{lg}{la}{lr} faults: <b>{faults}</b></p>
@@ -124,6 +124,8 @@ table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ddd;
 <tr><th>Edge apps</th><td colspan="3">{apps}</td></tr>
 </table>
 <h2>Links</h2><table><tr><th>Link</th><th>State</th><th>Radio</th><th>Detail</th></tr>{links}</table>
+<p><small>CPU per tick: {tw} µs (max {twx} µs of the 1 000 000 µs budget) · machine-readable: <a href="/status.json">/status.json</a></small></p>
+<h2>Recent events</h2><pre class="ev">{events}</pre>
 <h2>Actions</h2>
 <form method="post" action="/maint"><input type="hidden" name="on" value="{maint_next}">
 <input type="password" name="token" placeholder="token" required> <button>{maint_label}</button></form>
@@ -162,6 +164,13 @@ table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ddd;
         maint_next = if maint_on { "0" } else { "1" },
         maint_label = if maint_on { "Maintenance mode OFF" } else { "Maintenance mode ON" },
         t = esc(&g("t")),
+        tw = esc(&g("tick_work_us_last")),
+        twx = esc(&g("tick_work_us_max")),
+        events = status["recent_events"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|x| x.as_str()).map(esc).collect::<Vec<_>>().join("\n"))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "none yet".into()),
     )
 }
 
@@ -286,11 +295,12 @@ mod tests {
     fn status_page_renders_and_escapes() {
         let d = tmp("page");
         let p = paths(&d);
-        fs::write(&p.status, r#"{"registration":"<script>","phase":"OnGround","lights":{"green":"On","amber":"Off","red":"Off"},"faults":[],"links":[{"kind":"Wifi","up":true,"permitted":true,"detail":"x"}]}"#).unwrap();
+        fs::write(&p.status, r#"{"registration":"<script>","phase":"OnGround","lights":{"green":"On","amber":"Off","red":"Off"},"faults":[],"links":[{"kind":"Wifi","up":true,"permitted":true,"detail":"x"}],"recent_events":["12:00:00 UTC  t=5s  phase <b>","older"]}"#).unwrap();
         let (code, html) = handle(&Method::Get, "/", "", "tok12345", &p);
         assert_eq!(code, 200);
         assert!(html.contains("&lt;script&gt;") && !html.contains("<script>"));
         assert!(html.contains("OnGround") && html.contains("Wifi"));
+        assert!(html.contains("phase &lt;b&gt;\nolder"), "events listed newest first, escaped");
         fs::remove_dir_all(&d).unwrap();
     }
 

@@ -1,0 +1,30 @@
+# Copyright (c) 2026 Outthinkx by Luca De Simoni. All rights reserved.
+# Proprietary software, not open source. See LICENSE.
+# Demo mode (docs/22): cfb-demo plays a flight instead of cfb-io reading
+# sensors; cfbd is the same program as on the aircraft. Never enable this
+# together with cfbd.service.
+[Unit]
+Description=Connected Flight Box DEMO (cfb-demo | cfbd, simulated flight)
+After=network.target cfb-ground-local.service
+Conflicts=cfbd.service
+
+[Service]
+Type=notify
+NotifyAccess=all
+ExecStart=/bin/sh -c '/usr/local/bin/cfb-demo --config /etc/cfb/cfb.toml --discretes /run/cfb/discretes --speed ${CFB_DEMO_SPEED:-1} | exec /usr/local/bin/cfbd --config /etc/cfb/cfb.toml'
+EnvironmentFile=-/etc/cfb/demo.env
+WatchdogSec=10
+Restart=always
+RestartSec=2
+User=cfb
+Group=cfb
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/data/cfb /data/updates /run/cfb
+MemoryMax=64M
+CPUQuota=50%
+
+[Install]
+WantedBy=multi-user.target

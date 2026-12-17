@@ -7,6 +7,37 @@ The release workflow (`.github/workflows/release.yml`) refuses a tag
 without its section here. Versions 0.x are **development baselines**:
 not approved software, not for installation on an aircraft.
 
+## [0.2.0] – 2026-12-17
+
+Test and installation baseline: everything needed to install the box
+with one command and test it, with or without hardware (docs/22).
+
+* **One-line install** `scripts/get-cfb.sh`: downloads the release for
+  the machine's architecture, checks SHA256SUMS (and the build
+  attestation if `gh` is logged in), unpacks to `/opt/cfb/<tag>` and runs
+  `install-box.sh`. Modes `demo` (no hardware), `standalone` (Pi 5 with
+  GNSS/Wi-Fi only, local ground service), `bench` and `portable`
+  (docs/10). Release archives are now installable (`scripts/package.sh`:
+  binaries, config, OS files, ground units, scripts, guide, SCI,
+  VERSION).
+* **Demo flight** `cfb-demo`: a real-time synthetic PC-12 flight
+  (parked, taxi, take-off, climb, cruise with a scripted ITT exceedance,
+  descent, landing) through `cfbd` and the real edge app, signed with a
+  key generated on the box.
+* **Dashboards**: box status page shows the 40 most recent events and
+  CPU per tick; local ground dashboard (`cfb-ground-local`) in demo and
+  standalone mode.
+* **Logging**: persistent journal with size and retention limits;
+  `cfb-support-bundle` collects logs, status, versions and hashes,
+  configuration without secrets and network state into one archive.
+* **Guided tests** `cfb-test`: suites demo (D1–D13), standalone,
+  bench (T2–T28) and bring-up, automatic where possible, prompts for
+  manual steps, and a Markdown report with tester, board, serial,
+  software version and config hash plus its SHA-256.
+* `cfbd --version` reports the commit it was built from.
+* Status and limitations: development baseline, not approved, not for
+  installation on an aircraft.
+
 ## [0.1.1] – 2026-12-17
 
 Release-process baseline; the software and documentation are the same as

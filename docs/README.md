@@ -27,6 +27,7 @@
 | 19 | [Hardware blueprint](19-hardware-blueprint.md) | Exact build specification of the integrated unit: parts, power tree, pin plan, pinouts, BOM, qualification | hardware, OEM, procurement |
 | 20 | [Rev A bring-up and pre-compliance](20-rev-a-bringup-and-precompliance.md) | Schematic freeze, bring-up steps with `cfb-bringup`, EMI (DO-160G Sec. 21) and thermal pre-tests | hardware, test |
 | 21 | [External requests](21-external-requests.md) | Avionics data request to Pilatus, RFQ texts, DOA and DO-160G lab shortlist | business, procurement, DO |
+| 22 | [Quick start and test guide](22-quick-start-and-test-guide.md) | One-line install per mode, dashboards, logs, support bundle, guided tests | everyone, tester |
 | – | [Certification plans (drafts)](cert/README.md) | FHA, PSAC, SDP, SVP, SCMP, SQAP | DO |
 
 ## Reading paths

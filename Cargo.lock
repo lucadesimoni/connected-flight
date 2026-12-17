@@ -65,7 +65,7 @@ dependencies = [
 
 [[package]]
 name = "cfb-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "ed25519-dalek",
  "serde",
@@ -75,7 +75,7 @@ dependencies = [
 
 [[package]]
 name = "cfb-drivers"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "cfb-core",
  "i2cdev",
@@ -84,7 +84,7 @@ dependencies = [
 
 [[package]]
 name = "cfb-ground"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "cfb-core",
  "rusqlite",
@@ -95,7 +95,7 @@ dependencies = [
 
 [[package]]
 name = "cfb-maint"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "cfb-core",
  "serde_json",
@@ -104,7 +104,7 @@ dependencies = [
 
 [[package]]
 name = "cfbd"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "cfb-core",
  "cfb-drivers",

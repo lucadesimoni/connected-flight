@@ -1,0 +1,21 @@
+# Copyright (c) 2026 Outthinkx by Luca De Simoni. All rights reserved.
+# Proprietary software, not open source. See LICENSE.
+[Unit]
+Description=CFB ground service on the box itself (demo / standalone, docs/22)
+
+[Service]
+# Receives from cfbd on localhost; the web dashboard is on the LAN, behind
+# the view token. Test set-ups only: the real ground service runs on a
+# server behind WireGuard (ground/cfb-ground.service).
+ExecStart=/usr/local/bin/cfb-ground --listen 127.0.0.1:7400 --db /var/lib/cfb-ground/cfb.db --http 0.0.0.0:8090 --view-token-file /etc/cfb-ground/view.token --webhook-token-file /etc/cfb-ground/webhook.token --files-dir /var/lib/cfb-ground/files --retain-days 30 --log /var/lib/cfb-ground/rx.log
+DynamicUser=yes
+StateDirectory=cfb-ground
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

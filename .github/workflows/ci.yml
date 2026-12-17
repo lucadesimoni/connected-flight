@@ -47,4 +47,5 @@ jobs:
             target/release/cfb-loadgen
             target/release/cfb-module-id
             target/release/cfb-bringup
+            target/release/cfb-demo
             target/release/cfb-ground

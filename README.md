@@ -61,6 +61,19 @@ field-loadable software**.
 > certification strategy is documented. Still to do: hardware qualification
 > and the approval itself. See *Status* below.
 
+## Try it
+
+On a Raspberry Pi 5 (or any Debian/Ubuntu machine), no aircraft hardware needed:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/lucadesimoni/connected-flight/main/scripts/get-cfb.sh | sudo sh
+sudo cfb-test
+```
+
+This installs the latest release in demo mode (a synthetic PC-12 flight
+every 35 minutes), the box page on port 8080 and the ground dashboard on
+port 8090. Details and the other modes: [docs/22](docs/22-quick-start-and-test-guide.md).
+
 ## Documentation
 
 Index with reading paths per role, conventions and glossary:
@@ -89,6 +102,7 @@ Index with reading paths per role, conventions and glossary:
 | [19 Hardware blueprint](docs/19-hardware-blueprint.md) | Integrated unit build specification: researched part numbers, power tree, CM5 pin plan, connector pinouts, BOM, qualification path |
 | [20 Rev A bring-up and pre-compliance](docs/20-rev-a-bringup-and-precompliance.md) | Schematic-freeze checklist, bring-up procedure with `cfb-bringup`, EMI and thermal pre-tests |
 | [21 External requests](docs/21-external-requests.md) | Pilatus ARINC data request, RFQ texts, DOA partner and DO-160G lab shortlist |
+| [22 Quick start and test guide](docs/22-quick-start-and-test-guide.md) | One-line install (demo, standalone, bench, portable), dashboards, logs, support bundle, guided tests `cfb-test` |
 | [cert/](docs/cert/README.md) | Drafts: FHA, PSAC, SDP, SVP, SCMP, SQAP (inputs for the OEM's DO) |
 
 ## Repository layout
@@ -223,5 +237,6 @@ cfb-release verify <pubkey-hex> manifest.toml
 | Starlink terminal installation approval per type | **To do** (outside the box) |
 | Yocto/Buildroot image, secure boot, dm-verity | **To do** (RAUC + units provided) |
 | Carrier board, enclosure, DO-160G tests | **To do**; prepared: schematic-freeze checklist, bring-up tool `cfb-bringup`, EMI/thermal pre-test plan and `cfb-thermal-soak` (docs/20) |
+| One-line install, demo flight without hardware, dashboards, persistent logs, support bundle, guided tests (`cfb-test`) | Done; demo suite D1–D13 passes in a clean systemd container (docs/22) |
 | Pilatus ARINC data, supplier quotes, DOA partner, DO-160G lab | **To do by the owner**; request texts and shortlists ready (docs/21) |
 | PSAC / SDP / SVP / SCMP / SQAP, FHA sign-off, approval | **To do** with your DOA |

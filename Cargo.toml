@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/cfb-core", "crates/cfb-drivers", "crates/cfbd", "crates/cfb-maint", "crates/cfb-ground"]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 license-file = "LICENSE"
 authors = ["Outthinkx by Luca De Simoni <outthinkx@gmail.com>"]

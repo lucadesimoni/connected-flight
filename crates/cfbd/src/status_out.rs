@@ -53,6 +53,8 @@ pub struct Snapshot {
     pub tick_work_us_max: u64,
     pub input_truncated: u64,
     pub edge_backlog: usize,
+    /// Last events (phase, RF, links, edge, OTA, health), newest first.
+    pub recent_events: Vec<String>,
 }
 
 /// Atomic write: temp file + rename, so the reader never sees half a file.

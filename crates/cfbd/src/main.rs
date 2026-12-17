@@ -64,6 +64,17 @@ struct Out {
     seq: u16,
     /// Outbox stopped after a file could not be moved (no endless resends).
     outbox_failed: bool,
+    /// Last events, newest last, for the maintenance page.
+    recent: std::collections::VecDeque<String>,
+}
+
+/// Events kept for the status snapshot.
+const RECENT_EVENTS: usize = 40;
+
+/// "HH:MM:SS" UTC of the wall clock (no date library on the box).
+fn utc_hms() -> String {
+    let s = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) % 86_400;
+    format!("{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
 
 impl Out {
@@ -75,6 +86,10 @@ impl Out {
     /// Ground/maintenance message: text, logged locally and queued.
     fn event(&mut self, t: f64, ty: MsgType, prio: Priority, text: String) {
         println!("[{t:>6.0}s] {text}");
+        if self.recent.len() == RECENT_EVENTS {
+            self.recent.pop_front();
+        }
+        self.recent.push_back(format!("{} UTC  t={t:.0}s  {text}", utc_hms()));
         self.send(ty, prio, text.into_bytes(), t, 0);
     }
 }
@@ -245,8 +260,13 @@ fn main() {
             "--hard-landing" => hard_landing = true,
             "--check" => check = true,
             "--apps" => apps_override = args.next(),
+            "--version" => {
+                // Release builds set CFB_GIT_COMMIT (.github/workflows/release.yml).
+                println!("cfbd {} (commit {})", env!("CARGO_PKG_VERSION"), option_env!("CFB_GIT_COMMIT").unwrap_or("unknown, development build"));
+                return;
+            }
             "-h" | "--help" => {
-                println!("cfbd [--config PATH] [--apps DIR] [--simulate [--hard-landing] | --check]");
+                println!("cfbd [--config PATH] [--apps DIR] [--simulate [--hard-landing] | --check | --version]");
                 return;
             }
             other => {
@@ -289,7 +309,7 @@ fn main() {
 
     let snapshot = PathBuf::from(&cfg.queue.snapshot_path);
     let queue = if simulate { StoreForwardQueue::new(cfg.queue.max_bytes) } else { StoreForwardQueue::load_or_new(&snapshot, cfg.queue.max_bytes) };
-    let mut out = Out { queue, seq: 0, outbox_failed: false };
+    let mut out = Out { queue, seq: 0, outbox_failed: false, recent: Default::default() };
     let mut det = PhaseDetector::new(cfg.phase);
     let mut lm = LinkManager::new(cfg.links.clone());
     let gate = UpdateGate {
@@ -931,6 +951,7 @@ fn main() {
                 input_truncated,
                 edge_backlog: edge.backlog_len(),
                 tick_work_us_max: tick_hist.max_us,
+                recent_events: out.recent.iter().rev().cloned().collect(),
             };
             if let Err(e) = status_out::write(p, &snap) {
                 if !status_err_logged {
